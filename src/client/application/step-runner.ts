@@ -10,6 +10,7 @@ import {
 import type { RunnerPorts } from './runner-ports'
 import { cameraHeldBy, closeOnTrigger, closeSession, EMPTY_SESSION, holdCamera, noteEdges, noteSignal, noteValues, releaseCamera, startSession, type StepSession } from './step-session'
 
+const FRAME_LABEL = 'frame'
 const VIEW_EDGE = edgeName(ControlRead.Disabled, ControlGroup.Player, Control.NextCamera)
 const HOLD_STARTS: readonly string[] = [MappedCommand.RadialDown, MappedCommand.AnyDown]
 const HOLD_ENDS: readonly string[] = [MappedCommand.RadialUp, MappedCommand.AnyUp]
@@ -66,6 +67,23 @@ class StepRunnerRuntime implements StepRunner {
   }
 
   private onFrame(): void {
+    try {
+      this.frame()
+    } catch (failure) {
+      this.failFrame(failure)
+    }
+  }
+
+  private failFrame(failure: unknown): void {
+    const question = this.question
+    try {
+      this.abort()
+    } finally {
+      if (question !== null) this.ports.report(question, ReportKind.Failure, FRAME_LABEL, { message: String(failure) })
+    }
+  }
+
+  private frame(): void {
     const at = this.ports.stamp()
     const plan = this.activePlan()
     if (plan !== null) {

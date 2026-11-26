@@ -37,6 +37,7 @@ class FakeGame {
   nowMs = START_MS
   frame = START_FRAME
   held = false
+  nativeFailure: Error | null = null
   camera = THIRD_PERSON
   situation: Situation = Situation.OnFoot
   edges: readonly EdgeReading[] = []
@@ -57,7 +58,7 @@ class FakeGame {
     blockCamera: () => undefined,
     readEdges: () => this.edges,
     readAxes: () => [],
-    readValues: () => [],
+    readValues: () => { if (this.nativeFailure !== null) throw this.nativeFailure; return [] },
     isHeld: () => this.held,
     situation: () => this.situation,
     pauseMenuOpen: () => false,
@@ -197,6 +198,23 @@ describe('step runner', () => {
     await expect(done).resolves.toBe(RunEndReason.Aborted)
     expect(game.calls).toContain(Call.Release)
     expect(runner.isRunning()).toBe(false)
+  })
+
+  it('aborts on the first native failure, gives the focus back and logs one failure line', async () => {
+    const game = new FakeGame()
+    const runner = createStepRunner(game.ports)
+    const done = runner.run(Question.S1, [step('s1.test', INSTRUCTION, { focus: FOCUS_PAD })])
+    game.tickFor(COUNTDOWN_MS)
+    game.nativeFailure = new Error('native cassée')
+    game.tick()
+    await expect(done).resolves.toBe(RunEndReason.Aborted)
+    expect(game.calls).toEqual([Call.Focus, Call.Release, Call.StopLoop])
+    expect(runner.isRunning()).toBe(false)
+    const failures = game.reports.filter((reported) => reported.kind === ReportKind.Failure)
+    expect(failures).toHaveLength(1)
+    expect(JSON.stringify(failures[0]?.data)).toContain('native cassée')
+    game.tick()
+    expect(game.reports.filter((reported) => reported.kind === ReportKind.Failure)).toHaveLength(1)
   })
 
   it('reports why it waits', () => {
