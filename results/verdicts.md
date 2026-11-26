@@ -159,7 +159,8 @@ Lecture :
 **Session complémentaire (relevé `2026-11-26T125756Z.log`) : conclu.**
 - horloge `Date.now`, `clockReading` `moving`, résolution mesurée 1 ms ;
 - calibrage : 64 passes par lot (cible 10 ms), 30 lots, 1920 passes, 476 ms au total ;
-- coût moyen **0,248 ms** par compte rendu, p95 **0,266 ms** (p95 des moyennes par lot), seuil 2 ms : environ 8 fois moins ;
+- coût moyen **0,248 ms** par validation du panneau simplifié (1 000 lignes), p95 **0,266 ms** (p95 des moyennes par lot), seuil 2 ms : environ 8 fois moins **pour ce schéma simplifié** ;
+- contrat complet de 4.4 : non mesuré en jeu. Extrapolation de la relecture finale : le même panneau simplifié coûte 0,27 ms sous Node 22, donc le V8 du jeu va à peu près à la vitesse de Node ; le schéma complet coûte 0,73 à 0,79 ms sous Node, soit environ 0,7 ms en jeu et une marge d'environ 2,5 sous le seuil, pas 8. D24 tient ;
 - inchangé depuis la première session : `structuredClone`, `performance.now` et `queueMicrotask` absents, ordre `promise`, `setTimeout`, `setImmediate`, `gameBuild` 3258 ;
 - portée : schéma simplifié (lignes action, toggle et select), pas le contrat complet de 4.2.
 
