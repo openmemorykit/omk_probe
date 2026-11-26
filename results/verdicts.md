@@ -2,6 +2,8 @@
 
 Source des relevés : `2026-11-26T094701Z.log` (171 lignes, toute la session, 0 `failure`, pas de redémarrage). « L28 » renvoie à sa ligne 28. Les deux relevés partiels (`090928Z`, `091339Z`) sont inclus dans celui-ci. Réponses des témoins : `temoins.md`.
 
+Session complémentaire du 2026-11-26 (12:55Z) : relevé `2026-11-26T125756Z.log` (25 lignes, 4 `questionDone`, 0 `failure`, pas de redémarrage). Elle reprend S9 (banc `Date.now`) et ajoute S13b (voix avec `keepInput` à `false`, 249 réactivé). Les résultats sont dans les sections S9 et S13 ci-dessous.
+
 Repères de la session :
 - artifact du serveur : `FXServer-master v1.0.0.38435 linux` (ligne `config` du journal de démarrage du serveur, lue au déploiement de la sonde ; elle n'est dans aucun `.log` de ce dossier, qui commencent à `journal on`) ;
 - build du jeu : 3258 (S9, L7) ;
@@ -152,9 +154,18 @@ Lecture :
 
 **Lignes de la table retenues :** « Les fonctions plus récentes que ES2020 sont présentes : rien ne change (`lib` reste ES2020, choix de prudence). On l'écrit en 2.6. » `setImmediate` présent : le `defer` reste. Le coût de `safeParse` n'est pas établi : aucune ligne.
 
-**Effet :** 2.6 (relevé écrit), 4.6 (`queueMicrotask` absent), 4.4 (mesure en jeu non établie).
+**Effet :** 2.6 (relevé écrit), 4.6 (`queueMicrotask` absent), 4.4 et D24 (coût mesuré en session complémentaire).
 
-**À trancher par le mainteneur :** oui (mesure de `safeParse`, D24).
+**Session complémentaire (relevé `2026-11-26T125756Z.log`) : conclu.**
+- horloge `Date.now`, `clockReading` `moving`, résolution mesurée 1 ms ;
+- calibrage : 64 passes par lot (cible 10 ms), 30 lots, 1920 passes, 476 ms au total ;
+- coût moyen **0,248 ms** par compte rendu, p95 **0,266 ms** (p95 des moyennes par lot), seuil 2 ms : environ 8 fois moins ;
+- inchangé depuis la première session : `structuredClone`, `performance.now` et `queueMicrotask` absents, ordre `promise`, `setTimeout`, `setImmediate`, `gameBuild` 3258 ;
+- portée : schéma simplifié (lignes action, toggle et select), pas le contrat complet de 4.2.
+
+Cette mesure remplace le « non mesurable » du premier passage.
+
+**À trancher par le mainteneur :** non. D24 n'est pas rouvert.
 
 ## S10 : une page qui poste vers une autre ressource, le rechargement
 
@@ -200,11 +211,28 @@ Premier passage (L92 à L96) : rien reçu, `talking` faux partout.
 
 **Lignes de la table retenues :** « `pad` : `usingKeyboard` bascule pendant N. […] 5.6 doit dire que la bascule de modalité est ignorée tant que 249 est tenu (`IsDisabledControlPressed(0, 249)`). » `keyboard` : la limite de Q6 est confirmée. `pad` : voix transmise.
 
-Fait hors table : avec `keepInput` à `false`, le jeu voit quand même `d0:249`. Réactiver 249 en modalité clavier-souris pourrait donc transmettre la voix du jeu ; non mesuré.
+Fait hors table : avec `keepInput` à `false`, le jeu voit quand même `d0:249`. Réactiver 249 en modalité clavier-souris pourrait donc transmettre la voix du jeu ; mesuré ensuite en S13b (voir plus bas).
 
 **Effet :** 5.6 (bascule ignorée pendant 249), 5.2 (voix, valeurs relevées).
 
-**À trancher par le mainteneur :** oui, avec S2 (la voix dépend de la politique de `keepInput`).
+### S13b : voix avec `keepInput` à `false` et 249 réactivé (session complémentaire)
+
+**Relevé :**
+- `s13b.keyboard` (passages 1 et 2) : `d0:249` et `n0:249` (la touche arrive au jeu) ; la page reçoit N et Alt gauche ; `talking` faux ; aucun `+omk_probe_b_voice` ;
+- `s13b.pad` : `+omk_probe_any` et `+omk_probe_any_right` déclenchés sous le focus (toucher de la croix droite) ; `usingKeyboard` passe à `false` ; au second passage, `d0:249` et `n0:249`, N et Alt gauche à la page, `talking` faux, aucun `+omk_probe_b_voice`. Le `-omk_probe_b_voice` et le `keyup AltLeft` du début du second passage viennent d'Alt tenu à cheval sur deux étapes, pas d'une fuite ;
+- référence rejouée dans la même suite : `s13.baseline` (sans focus) : `d0:249`, `n0:249`, `+omk_probe_b_voice` sur Alt gauche, mais **`talking` faux** ; `s13.keyboard` (249 non réactivé) : `d0:249` seul, pas de `n0:249` ; `s13.pad` (`keepInput` `true`) : `n0:249`, `+omk_probe_b_voice`, `talking` faux.
+
+**Verdict partiel :**
+- **249 réactivé passe au jeu avec `keepInput` à `false`** : `n0:249` est présent en `s13b.keyboard` et en `s13b.pad`, absent en `s13.keyboard` sans réactivation ;
+- **Alt gauche ne fuit pas** vers la commande liée avec `keepInput` à `false` ;
+- **les liaisons manette `ANY` partent encore sous le focus** (déjà vu en S2) ;
+- **la transmission de la voix n'est pas jugeable** : `talking` reste faux partout, même sans focus (`s13.baseline`), alors qu'il était vrai à la première session. Le chat vocal ou le micro est inactif sur cette connexion.
+
+**Écart ouvert :** le mainteneur a choisi de ne pas refaire l'essai. À vérifier plus tard avec le chat vocal actif : `omk_probe run s13,s13b <id>` (environ 1 min 20).
+
+**Effet :** 5.2 (« Voix »), Q6 et point 16 de 8.8 restent selon l'essai : les deux cas de 5.2 sont encore ouverts.
+
+**À trancher par le mainteneur :** oui, avec S2 (la voix dépend de la politique de `keepInput`), une fois l'essai refait avec le chat vocal actif.
 
 ## S14 : un export Lua qui cède la main, appelé depuis JS
 
@@ -225,6 +253,6 @@ Fait hors table : avec `keepInput` à `false`, le jeu voit quand même `d0:249`.
 1. Politique de `keepInput` (S2, avec S1, S6 et S13) : D5 rouverte.
 2. Garde au relâchement (S4) : D34 rouverte.
 3. Liaisons manette de View et de la croix droite (S8) : 5.1, 5.8, point 24 de 8.8.
-4. Mesure de `safeParse` dans le V8 du jeu (S9) : D24 en attente.
+4. Mesure de `safeParse` dans le V8 du jeu (S9) : conclue en session complémentaire (0,248 ms en moyenne, p95 0,266 ms, seuil 2 ms), D24 tient.
 
 Les voies de chacun sont dans la spec, 8.7, « Résultats du jalon 0 ».
