@@ -32,6 +32,15 @@ const LONG_KEY = 'k'.repeat(LONG_KEY_LENGTH)
 const ROUNDS = 5
 const BURST = 45
 const SHORT_LINE = 512
+const DEEP_WORD = 'profond'
+const SIZE_WORD = 'caractères'
+const HIDDEN_WORD = '(+7)'
+const LIMITED_TWICE = 'coupés par le débit 2'
+const ISSUE_COUNT = 10
+const REASON_ISSUE_LENGTH = 80
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+const ISSUE_PREFIX = 'data.'
+const PAIR = '\u{1F600}'
 const FORGED_KEYS = ['\n', '\r', CSI, `${ESCAPE}[`, VERTICAL_TAB, FORM_FEED, NULL_CHARACTER].map((separator) => `x${separator}${PREFIX} joueur 9 s1 stepDone forged {}`)
 
 interface Sent { readonly playerId: string; readonly event: string; readonly payload: unknown }
@@ -149,7 +158,7 @@ describe('probe server', () => {
     server.handleReport(PLAYER, REPORT)
     server.handleCommand(CONSOLE_SOURCE, [ProbeCommand.Debug])
     expect(fake.lines.length).toBe(REPORT_BUCKET.capacity)
-    expect(fake.replies.some((text) => text.includes(LABEL) && text.includes('coupés par le débit 2'))).toBe(true)
+    expect(fake.replies.some((text) => text.includes(LABEL) && text.includes(LIMITED_TWICE))).toBe(true)
   })
 
   it('refuses a report nested too deep with a reason, and still limits it', () => {
@@ -158,22 +167,29 @@ describe('probe server', () => {
     const deep = Array.from({ length: DEEP_LEVELS }).reduce<unknown>((inner) => [inner], 0)
     Array.from({ length: REPORT_BUCKET.capacity + 1 }).forEach(() => server.handleReport(PLAYER, { ...REPORT, data: { deep } }))
     expect(fake.lines.length).toBe(REPORT_BUCKET.capacity)
-    expect(fake.lines[0]).toContain('profond')
+    expect(fake.lines[0]).toContain(DEEP_WORD)
   })
 
   it('refuses function keys for their size and writes a short line', () => {
     const fake = fakePorts()
     const data = Object.fromEntries(Array.from({ length: FUNCTION_KEYS }, (_, index) => [`${LONG_KEY}${index}`, () => 0]))
     createProbeServer(fake.ports, { traceByDefault: true }).handleReport(PLAYER, { ...REPORT, data })
-    expect(fake.lines[0]).toContain('caractères')
+    expect(fake.lines[0]).toContain(SIZE_WORD)
     expect(fake.lines[0]?.length).toBeLessThan(SHORT_LINE)
   })
 
   it('shortens the reason of a refusal to three issues of 80 characters', () => {
     const fake = fakePorts()
-    const data = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`${LONG_KEY}${index}`, () => 0]))
+    const data = Object.fromEntries(Array.from({ length: ISSUE_COUNT }, (_, index) => [`${LONG_KEY}${index}`, () => 0]))
     createProbeServer(fake.ports, { traceByDefault: true }).handleReport(PLAYER, { ...REPORT, data })
-    expect(fake.lines[0]).toContain('(+7)')
+    expect(fake.lines[0]).toContain(HIDDEN_WORD)
     expect(fake.lines[0]?.length).toBeLessThan(SHORT_LINE)
+  })
+
+  it('does not cut a surrogate pair when it shortens an issue', () => {
+    const fake = fakePorts()
+    const data = { [`${'k'.repeat(REASON_ISSUE_LENGTH - ISSUE_PREFIX.length - 1)}${PAIR}`]: () => 0 }
+    createProbeServer(fake.ports, { traceByDefault: true }).handleReport(PLAYER, { ...REPORT, data })
+    expect(fake.lines[0]).not.toMatch(LONE_SURROGATE)
   })
 })

@@ -5,7 +5,9 @@ import { Question, ReportKind } from './vocabulary'
 
 export const REPORT_MAX_JSON_LENGTH = 16384
 export const REPORT_MAX_DEPTH = 32
+export const REPORT_MAX_NODES = REPORT_MAX_JSON_LENGTH
 export const LABEL_MAX_LENGTH = 96
+const OVER_BUDGET_LENGTH = REPORT_MAX_JSON_LENGTH + 1
 const UNREADABLE = 'illisible'
 const OMITTED = '<omis>'
 const LABEL_PATTERN = /^[\p{L}\p{N}._-]+$/u
@@ -36,7 +38,9 @@ export function parseReport(raw: unknown): ParseOutcome {
 }
 
 function readReport(raw: unknown): ParseOutcome {
-  if (isTooDeep(raw)) return { status: ParseStatus.TooDeep, maxDepth: REPORT_MAX_DEPTH }
+  const shape = inspectShape(raw)
+  if (shape === Shape.TooDeep) return { status: ParseStatus.TooDeep, maxDepth: REPORT_MAX_DEPTH }
+  if (shape === Shape.TooWide) return { status: ParseStatus.TooLarge, length: OVER_BUDGET_LENGTH }
   const length = serializedLength(raw)
   if (length > REPORT_MAX_JSON_LENGTH) return { status: ParseStatus.TooLarge, length }
   const result = v.safeParse(ReportSchema, raw)
@@ -44,14 +48,33 @@ function readReport(raw: unknown): ParseOutcome {
   return { status: ParseStatus.Invalid, issues: result.issues.map((issue) => v.getDotPath(issue) ?? issue.message) }
 }
 
-function isTooDeep(raw: unknown): boolean {
-  const pending: { value: unknown; depth: number }[] = [{ value: raw, depth: 1 }]
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (typeof next.value !== 'object' || next.value === null) continue
-    if (next.depth > REPORT_MAX_DEPTH) return true
-    Object.values(next.value).forEach((child) => pending.push({ value: child, depth: next.depth + 1 }))
+const Shape = { Fine: 'fine', TooDeep: 'tooDeep', TooWide: 'tooWide' } as const
+type Shape = ValueOf<typeof Shape>
+
+interface Pending { readonly value: unknown; readonly depth: number }
+
+function childrenOf(value: object, limit: number): unknown[] {
+  if (Array.isArray(value)) return Array.from({ length: Math.min(value.length, limit) }, (_, index) => (value as unknown[])[index])
+  const children: unknown[] = []
+  for (const key in value) {
+    if (children.length >= limit) break
+    children.push((value as Record<string, unknown>)[key])
   }
-  return false
+  return children
+}
+
+function inspectShape(raw: unknown): Shape {
+  const pending: Pending[] = [{ value: raw, depth: 1 }]
+  let visited = 0
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    visited += 1
+    if (visited > REPORT_MAX_NODES) return Shape.TooWide
+    if (typeof next.value !== 'object' || next.value === null) continue
+    if (next.depth > REPORT_MAX_DEPTH) return Shape.TooDeep
+    const room = REPORT_MAX_NODES - visited - pending.length + 1
+    childrenOf(next.value, Math.max(room, 1)).forEach((child) => pending.push({ value: child, depth: next.depth + 1 }))
+  }
+  return Shape.Fine
 }
 
 function keepOmitted(_key: string, value: unknown): unknown {

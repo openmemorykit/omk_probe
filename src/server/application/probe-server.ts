@@ -59,7 +59,7 @@ export function admitReport(state: ServerState, playerId: string, nowMs: number)
 }
 
 function refusalReason(issues: readonly string[]): string {
-  const shown = issues.slice(0, REASON_ISSUES).map((issue) => issue.slice(0, REASON_ISSUE_LENGTH))
+  const shown = issues.slice(0, REASON_ISSUES).map((issue) => Array.from(issue).slice(0, REASON_ISSUE_LENGTH).join(''))
   const hidden = issues.length - shown.length
   return hidden > 0 ? `${shown.join(', ')} (+${hidden})` : shown.join(', ')
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseReport, ParseStatus, REPORT_MAX_DEPTH, REPORT_MAX_JSON_LENGTH } from '../../src/shared/report'
+import { parseReport, ParseStatus, REPORT_MAX_DEPTH, REPORT_MAX_JSON_LENGTH, REPORT_MAX_NODES } from '../../src/shared/report'
 import { Question, ReportKind } from '../../src/shared/vocabulary'
 
 const LABEL = 's5.foot.none'
@@ -11,6 +11,8 @@ const FORGED_LABEL = 's1\n[omk_probe] joueur 2 s1 questionDone'
 const ACCENTED_LABEL = 'véhicule'
 
 const DEEP_LEVELS = 3000
+const HUGE_ARRAY_LENGTH = 200000
+const NODE_MARGIN = 8
 const FUNCTION_KEYS = 2000
 const LONG_KEY_LENGTH = 200
 const NESTING_MARGIN = 2
@@ -64,5 +66,21 @@ describe('parseReport', () => {
 
   it('refuses what cannot be serialized without throwing', () => {
     expect(parseReport({ ...VALID, data: { big: BigInt(1) } }).status).toBe(ParseStatus.Invalid)
+  })
+
+  it('refuses a huge array without visiting more nodes than the budget', () => {
+    const visited = { count: 0 }
+    const huge = new Proxy(Array.from({ length: HUGE_ARRAY_LENGTH }, () => 0), {
+      get: (target, key, receiver) => {
+        visited.count += 1
+        return Reflect.get(target, key, receiver) as unknown
+      },
+    })
+    expect(parseReport({ ...VALID, data: { huge } }).status).toBe(ParseStatus.TooLarge)
+    expect(visited.count).toBeLessThan(REPORT_MAX_NODES + NODE_MARGIN)
+  })
+
+  it('refuses the first level beyond the depth limit', () => {
+    expect(parseReport({ ...VALID, data: { deep: nest(REPORT_MAX_DEPTH - 1) } }).status).toBe(ParseStatus.TooDeep)
   })
 })
