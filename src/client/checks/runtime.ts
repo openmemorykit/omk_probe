@@ -1,13 +1,13 @@
 import * as v from 'valibot'
-import { runBenchmark } from '../application/benchmark-run'
+import { measureResolution, runBenchmark, type BenchmarkPorts, type ClockProbe } from '../application/benchmark-run'
 import { describeFeature } from '../domain/feature-probe'
 import { BENCHMARK_SCOPE, buildPanel, PANEL_ROW_COUNT, PanelSchema, VALIDATION_THRESHOLD_MS, type BenchmarkPlan } from '../domain/validation-benchmark'
 import type { JsonObject } from '../../shared/json'
 import { wait } from '../infrastructure/wait'
 
-const BENCHMARK_PLAN: BenchmarkPlan = { targetBatchMs: 10, maxPassesPerBatch: 1024, batches: 30 }
+const BENCHMARK_PLAN: BenchmarkPlan = { minTargetBatchMs: 10, resolutionFactor: 10, maxPassesPerBatch: 8192, batches: 30 }
+const CLOCK_PROBE: ClockProbe = { samples: 5, maxReads: 1000000 }
 const NEXT_TICK_MS = 0
-const CLOCK_RESOLUTION_MS = 1
 const ORDER_WAIT_MS = 100
 const Scheduler = { Timeout: 'setTimeout', Immediate: 'setImmediate', Microtask: 'queueMicrotask', Promise: 'promise' } as const
 const BENCHMARK_CLOCK = 'Date.now'
@@ -41,9 +41,11 @@ export async function checkRuntime(): Promise<JsonObject> {
   const order = await schedulingOrder()
   const panel = buildPanel(PANEL_ROW_COUNT)
   const valid = v.safeParse(PanelSchema, panel).success
-  const benchmark = await runBenchmark(BENCHMARK_PLAN, { now: () => Date.now(), run: () => { v.safeParse(PanelSchema, panel) }, pause: () => wait(NEXT_TICK_MS) })
+  const ports: BenchmarkPorts = { now: () => Date.now(), run: () => { v.safeParse(PanelSchema, panel) }, pause: () => wait(NEXT_TICK_MS) }
+  const clockResolutionMs = await measureResolution(CLOCK_PROBE, ports)
+  const benchmark = clockResolutionMs === null ? null : { ...(await runBenchmark(BENCHMARK_PLAN, clockResolutionMs, ports)) }
   return {
-    features, order, clock: BENCHMARK_CLOCK, clockResolutionMs: CLOCK_RESOLUTION_MS, valid, benchmark: { ...benchmark },
+    features, order, clock: BENCHMARK_CLOCK, clockResolutionMs, valid, benchmark,
     benchmarkScope: BENCHMARK_SCOPE, thresholdMs: VALIDATION_THRESHOLD_MS, gameBuild: GetGameBuildNumber(),
   }
 }

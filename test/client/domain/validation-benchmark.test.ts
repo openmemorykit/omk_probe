@@ -1,8 +1,14 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { BENCHMARK_SCOPE, buildPanel, isCalibrated, PANEL_ROW_COUNT, PanelSchema, percentile, RowKind, summarizeBatches } from '../../../src/client/domain/validation-benchmark'
+import {
+  BENCHMARK_SCOPE, buildPanel, calibrationDone, PANEL_ROW_COUNT, PanelSchema, percentile, RowKind, smallestStep, summarizeBatches, targetBatchMs,
+} from '../../../src/client/domain/validation-benchmark'
 
-const PLAN = { targetBatchMs: 10, maxPassesPerBatch: 1024, batches: 30 }
+const PLAN = { minTargetBatchMs: 10, resolutionFactor: 10, maxPassesPerBatch: 8192, batches: 30 }
+const TARGET_MS = 160
+const FINE_STEP_MS = 1
+const COARSE_STEP_MS = 16
+const SHORT_STEP_MS = 15
 const P95 = 0.95
 const MEDIAN = 0.5
 const LOWEST = 1
@@ -41,9 +47,20 @@ describe('validation benchmark', () => {
   })
 
   it('calibrates once a batch lasts the target or reaches the pass cap', () => {
-    expect(isCalibrated(SHORT_OF_CAP, PLAN.targetBatchMs - 1, PLAN)).toBe(false)
-    expect(isCalibrated(SHORT_OF_CAP, PLAN.targetBatchMs, PLAN)).toBe(true)
-    expect(isCalibrated(PLAN.maxPassesPerBatch, 0, PLAN)).toBe(true)
+    expect(calibrationDone(SHORT_OF_CAP, TARGET_MS - 1, TARGET_MS, PLAN)).toBe(false)
+    expect(calibrationDone(SHORT_OF_CAP, TARGET_MS, TARGET_MS, PLAN)).toBe(true)
+    expect(calibrationDone(PLAN.maxPassesPerBatch, 0, TARGET_MS, PLAN)).toBe(true)
+  })
+
+  it('aims at ten clock steps per batch, never under the minimum target', () => {
+    expect(targetBatchMs(PLAN, COARSE_STEP_MS)).toBe(PLAN.resolutionFactor * COARSE_STEP_MS)
+    expect(targetBatchMs(PLAN, FINE_STEP_MS)).toBe(PLAN.minTargetBatchMs)
+  })
+
+  it('takes the smallest non-zero step as the clock resolution', () => {
+    expect(smallestStep([COARSE_STEP_MS, 0, SHORT_STEP_MS, COARSE_STEP_MS])).toBe(SHORT_STEP_MS)
+    expect(smallestStep([0])).toBeNull()
+    expect(smallestStep([])).toBeNull()
   })
 
   it('describes the schema it really measures', () => {

@@ -25,7 +25,8 @@ export const PanelSchema = v.object({
 export type Panel = v.InferOutput<typeof PanelSchema>
 
 export interface BenchmarkPlan {
-  readonly targetBatchMs: number
+  readonly minTargetBatchMs: number
+  readonly resolutionFactor: number
   readonly maxPassesPerBatch: number
   readonly batches: number
 }
@@ -52,8 +53,17 @@ export function buildPanel(rowCount: number): Panel {
   return { id: PANEL_ID, title: PANEL_TITLE, rows }
 }
 
-export function isCalibrated(passes: number, elapsedMs: number, plan: BenchmarkPlan): boolean {
-  return elapsedMs >= plan.targetBatchMs || passes >= plan.maxPassesPerBatch
+export function targetBatchMs(plan: BenchmarkPlan, resolutionMs: number): number {
+  return Math.max(plan.minTargetBatchMs, plan.resolutionFactor * resolutionMs)
+}
+
+export function calibrationDone(passes: number, elapsedMs: number, targetMs: number, plan: BenchmarkPlan): boolean {
+  return elapsedMs >= targetMs || passes >= plan.maxPassesPerBatch
+}
+
+export function smallestStep(steps: readonly number[]): number | null {
+  const moving = steps.filter((step) => step > 0)
+  return moving.length === 0 ? null : Math.min(...moving)
 }
 
 export function percentile(values: readonly number[], ratio: number): number {
