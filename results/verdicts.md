@@ -3,10 +3,10 @@
 Source des relevés : `2026-11-26T094701Z.log` (171 lignes, toute la session, 0 `failure`, pas de redémarrage). « L28 » renvoie à sa ligne 28. Les deux relevés partiels (`090928Z`, `091339Z`) sont inclus dans celui-ci. Réponses des témoins : `temoins.md`.
 
 Repères de la session :
-- artifact du serveur : `FXServer-master v1.0.0.38435 linux` (ligne `config` du démarrage, lue au déploiement) ;
+- artifact du serveur : `FXServer-master v1.0.0.38435 linux` (ligne `config` du journal de démarrage du serveur, lue au déploiement de la sonde ; elle n'est dans aucun `.log` de ce dossier, qui commencent à `journal on`) ;
 - build du jeu : 3258 (S9, L7) ;
 - manette Xbox seule : phase D sautée (pas de manette PlayStation) ;
-- S3, S4 et S13 ont été jouées deux fois (premier passage joueur absent ou pas prêt, voix muette pour S13). Le verdict s'appuie sur le passage complet, l'autre est cité quand il apporte un fait.
+- S3, S4 et S13 ont été jouées deux fois (premier passage : étapes en `timeout` sans appui reçu, d'après la session joueur absent ou pas prêt ; voix muette pour S13). Le verdict s'appuie sur le passage complet, l'autre est cité quand il apporte un fait.
 
 Légende des arêtes : `d0:201` = `IsDisabledControlJust…(0, 201)`, `n0:201` = `IsControlJust…(0, 201)` (ce que le jeu reçoit). Les durées sont en ms depuis le début de l'étape.
 
@@ -15,7 +15,7 @@ Légende des arêtes : `d0:201` = `IsDisabledControlJust…(0, 201)`, `n0:201` =
 ## S1 : le clavier avec le focus, selon `keepInput`
 
 **Relevé :**
-- `s1.keyboard.keepOff` (L28) : la page reçoit `KeyW`, `KeyA`, `KeyS`, `KeyD`, `F1`, `KeyK`, `Enter` (6247 à 11057). Aucune commande liée, aucune arête `d0` pendant la frappe. Arêtes `d0:34`, `d0:32`, `d0:35`, `d0:288` entre 1451 et 2516, sans aucune touche reçue par la page, et `usingKeyboard` à `false` depuis le début : ce sont des entrées de la manette (stick gauche et un bouton), même motif que dans `s1.pad.firstKey` (L32), pas le clavier.
+- `s1.keyboard.keepOff` (L28) : la page reçoit `KeyW`, `KeyA`, `KeyS`, `KeyD`, `F1`, `KeyK`, `Enter` (6247 à 11057). Aucune commande liée, aucune arête `d0` pendant la frappe. Arêtes `d0:34`, `d0:32`, `d0:35`, `d0:288` entre 1451 et 2516, sans aucune touche reçue par la page, et `usingKeyboard` à `false` pendant toute l'étape, alors qu'il passe à 1 dès la première touche du clavier dans `keepOn` (L30, 3635) : ce sont des entrées de la manette (stick gauche et un bouton), même motif que dans `s1.pad.firstKey` (L32), pas le clavier.
 - `s1.keyboard.keepOn` (L30) : arêtes `d0` de mouvement à chaque lettre, `+omk_probe_radial` sur F1 (6219), `+omk_probe_b_key` sur K (6885). La page reçoit aussi tout.
 - `s1.pad.firstKey` (L32) : la première K déclenche `+omk_probe_b_key` (8496), `usingKeyboard` passe à 1 une frame après (8503).
 - `s1.pad.switch` (L34) : la 1re K déclenche `+omk_probe_b_key` (4440), puis `keepInputSwitched` et `keepInput` à `false` (4452) ; la 2e K (4623) ne déclenche rien.
@@ -50,7 +50,7 @@ Légende des arêtes : `d0:201` = `IsDisabledControlJust…(0, 201)`, `n0:201` =
 - `s3.start.group0` (L54), `group02` (L56), `pauseOff` (L58) : `d0:199` seul.
 - Aucune arête `n0` ni `n2` de 199, 200 ou 322.
 
-Premier passage (L38 à L46) : quatre étapes en `timeout` sans appui reçu (joueur hors du jeu), `pauseOff` complète, sans pause.
+Premier passage (L38 à L46) : quatre étapes en `timeout` sans appui reçu (d'après la session, joueur hors du jeu), `pauseOff` complète, sans pause.
 
 **Ligne de la table retenue :** « Rien ne s'ouvre dès `group0` : l'instance 2 et `SetPauseMenuActive(false)` sont superflus. On les garde en secours, et 5.2 dit lequel suffit. »
 
@@ -65,8 +65,8 @@ Premier passage (L38 à L46) : quatre étapes en `timeout` sans appui reçu (jou
   - `s4.esc.none` (L62) : `timeout`, aucun Échap reçu ;
   - `s4.esc.timed` (L64) : Échap pris par la page, `closed` à 228, garde jusqu'à 537, pas de pause dans l'étape ; la pause est ouverte avant l'étape suivante (L65, attente `pauseMenu`), sans trace dans l'étape (un second appui, focus déjà rendu, est probable) ;
   - `s4.esc.untilRelease` (L68) : `guardEnded` à la frame de `closed` (3693) : le jeu n'a jamais vu l'appui, que la page a pris. Pas de pause. Cette étape vaut donc un `esc.none` : un Échap bref, sans garde effective, n'ouvre pas la pause ;
-  - `s4.esc.hold` (L70) : `closed` et `guardEnded` à 2761 ; à 3252 (490 ms plus tard, délai de répétition du clavier), `n0`, `n2` et `d0` de 200, 322, 202 et 177 pressés ensemble ; relâchés à 4381, `pauseMenu` à 1 à 4403.
-- Échap, second passage (L108 à L114) : `esc.none`, `esc.timed`, `esc.untilRelease` en `timeout` ; `esc.hold` : Échap à 12758, aucune arête ensuite, pas de pause (appui plus court que le délai de répétition).
+  - `s4.esc.hold` (L70) : `closed` et `guardEnded` à 2761 ; à 3252 (491 ms plus tard), `n0`, `n2` et `d0` de 200, 322, 202 et 177 pressés ensemble ; relâchés à 4381, `pauseMenu` à 1 à 4403. Vu une seule fois. Cause probable du retard : la répétition du clavier, non vérifiée (la page, qui n'a plus le focus, ne voit pas la suite de l'appui, et sa durée n'est pas lue).
+- Échap, second passage (L108 à L114) : `esc.none`, `esc.timed`, `esc.untilRelease` en `timeout` ; `esc.hold` : Échap à 12758, aucune arête ensuite, pas de pause (durée de l'appui non lue ; plus court que 491 ms, probablement).
 - B (L74 à L80, L116 à L122) : jamais de pause. Sans garde, le jeu voit le relâchement `n0:202` (L74 à 7521). `back.hold` : garde coupée au plafond (L80, 1781), relâchement `n0:202` vu ensuite (2441), pas de pause.
 - Menu (L82 à L88, L124 à L130) : `start.none` ouvre la pause au relâchement (`n2:199` à 2487, `pauseMenu` à 2512 ; idem L124) ; `start.timed` et `start.untilRelease` : pas de pause. Menu maintenu n'est pas mesuré (pas d'étape `start.hold`).
 
@@ -88,11 +88,11 @@ Premier passage (L38 à L46) : quatre étapes en `timeout` sans appui reçu (jou
 - appuis courts qui changent la vue : 64 à 161 ms ; appuis sans effet : 288 ms et plus. Le seuil du jeu est entre les deux ;
 - `+omk_probe_any_right` parasite en `car.block` et `bike.none` (croix droite touchée).
 
-Témoins (`temoins.md`) : « oui » à l'éclair, à pied et en voiture, alors qu'aucun changement de vue n'est relevé pendant les appuis longs et que la sonde n'a rien rétabli. L'éclair ne vient pas d'un rétablissement ; la réponse ne s'appuie sur aucun relevé. Vue capot réglée : « oui ».
+Témoins (`temoins.md`) : « oui » à l'éclair, à pied (`foot.restore`, L150) et en voiture (`car.restore`, L158). Ces étapes n'ont que des appuis longs (697 à 1017 ms), le contrôle 0 y est bloqué, aucun mode de vue ne change et la sonde n'a rien rétabli. Quelque chose de visible s'est donc produit malgré le blocage, et la cause reste inconnue : la sonde ne lit que `pedView`, `vehicleView` et `contextView`, pas l'image rendue (une caméra d'un autre type n'y apparaîtrait pas). À regarder au point 4 de 8.8. Vue capot réglée : « oui ».
 
 **Ligne de la table retenue :** « La vue change au relâchement : bloquer 0 jusqu'au relâchement suffit. Le rétablissement et `cameraRestored` sont retirés de 5.1 et de 8.8 point 4. Le rejeu de l'appui court reste. » Et : « Les suites de `contextView` sur 4 appuis courts donnent le cycle réel par contexte. »
 
-**Effet :** 5.1 (caméra), 3.2 (`camera-cycle`, `open-gesture`), 8.8 point 4. Cycle réel : 0, 1, 2, 4 dans les quatre contextes.
+**Effet :** 5.1 (caméra), 3.2 (`camera-cycle`, `open-gesture`), 8.8 point 4. Cycle réel : 0, 1, 2, 4 à pied, en voiture, à moto, en avion et en vue capot. Le blocage n'est joué qu'à pied et en voiture : ailleurs, il est attendu suffisant (la vue y change aussi au relâchement), sans mesure.
 
 **À trancher par le mainteneur :** non.
 
@@ -103,9 +103,11 @@ Témoins (`temoins.md`) : « oui » à l'éclair, à pied et en voiture, alors q
 - lectures de `omk_probe_b`, dans la même frame que son propre appel : après `SetNuiFocus(true, false)` et `SetNuiFocusKeepInput(false)`, `focused` 1, `keepInput` 1 (1198) ; après avoir rendu le focus, `focused` 1, `keepInput` 1 (1803) ;
 - page de la sonde : `blur` à 1209 (début phase 3), `focus` à 1815 (début phase 4), `blur` à 2414.
 
-Lecture : le `false` posé par `omk_probe_b` ne change pas ce que lit la sonde ; `omk_probe_b` lit 1 juste après avoir posé `false`, et 1 après avoir rendu son focus pendant que la sonde garde le sien. Le réglage est propre à chaque ressource, la lecture rend l'état combiné de toutes. `IsNuiFocused` est global.
+Lecture :
+- `keepInput` : la sonde lit 1 pendant les 600 ms où `omk_probe_b` a posé `false`, et `omk_probe_b` lit 1 alors que son propre réglage est `false` depuis 600 ms (1803). Le réglage est propre à chaque ressource, la lecture rend l'état combiné de toutes.
+- `IsNuiFocused` : les lectures de la sonde ne départagent rien, puisqu'elle garde son propre focus des phases 2 à 4. La seule donnée est celle de `omk_probe_b` : `focused` 1 juste après son propre `SetNuiFocus(false, false)` (1803), lue dans la même frame. Elle dit « global » si le réglage s'applique tout de suite, ce que la sonde ne vérifie pas. Probablement global, donc, sans preuve.
 
-**Ligne de la table retenue :** « `IsNuiFocusKeepingInput` est propre à la ressource : la règle de restitution de 5.2 se simplifie (personne d'autre ne peut changer ce que le kit lit). » Précisé : personne d'autre ne change ce que le kit a posé ; la lecture est combinée. `blur` en 3 et `focus` en 4 : attendus tenus. `IsNuiFocused` global : attendu tenu, la ligne `OtherNuiFocus` de 5.7 reste.
+**Ligne de la table retenue :** « `IsNuiFocusKeepingInput` est propre à la ressource : la règle de restitution de 5.2 se simplifie (personne d'autre ne peut changer ce que le kit lit). » Précisé : personne d'autre ne change ce que le kit a posé ; la lecture est combinée. `blur` en 3 et `focus` en 4 : attendus tenus. `IsNuiFocused` probablement global (réserve ci-dessus) : la ligne `OtherNuiFocus` de 5.7 reste, avec la réserve écrite ; si la portée était propre à la ressource, la ligne serait morte et la pause par `blur` couvrirait le cas.
 
 **Effet :** 5.2 (restitution simplifiée), 5.7 (`OtherNuiFocus` et pause par `blur` confirmés), 3.2 (`focus-policy`).
 
@@ -131,7 +133,7 @@ Lecture : le `false` posé par `omk_probe_b` ne change pas ce que lit la sonde ;
 - `s8.right` (L142) : 3 × `d0:51` et `d0:190` ; 3 × `+omk_probe_any` **et** 3 × `+omk_probe_any_right` ; aucun `+omk_probe_interact` ;
 - S2 (L134, L136) : `+omk_probe_any` (`SELECT_INDEX`) part aussi sur RB, `+omk_probe_any_right` (`LRIGHT_INDEX`) sur LB et RB.
 
-**Ligne de la table retenue :** aucune exactement. Pour `~!` : « Aucune ne se déclenche ». Pour `ANY` : les liaisons partent, mais pas sur le bouton nommé (rien sur View, plusieurs boutons pour un indice).
+**Ligne de la table retenue :** aucune exactement. Pour `~!` : « Aucune ne se déclenche », avec une réserve : une liaison déjà enregistrée chez le joueur par un déploiement précédent a pu masquer la valeur par défaut (non vérifié ; à regarder dans les raccourcis de FiveM). Pour `ANY` : les liaisons partent, mais pas sur le bouton nommé (rien sur View, plusieurs boutons pour un indice).
 
 **Effet :** 5.1, 5.8, 2.8 (ligne « Client »), point 24 de 8.8, Q11.
 
