@@ -219,16 +219,19 @@ Fait hors table : avec `keepInput` à `false`, le jeu voit quand même `d0:249`.
 
 **Relevé :**
 - `s13b.keyboard` (passages 1 et 2) : `d0:249` et `n0:249` (la touche arrive au jeu) ; la page reçoit N et Alt gauche ; `talking` faux ; aucun `+omk_probe_b_voice` ;
-- `s13b.pad` : `+omk_probe_any` et `+omk_probe_any_right` déclenchés sous le focus (toucher de la croix droite) ; `usingKeyboard` passe à `false` ; au second passage, `d0:249` et `n0:249`, N et Alt gauche à la page, `talking` faux, aucun `+omk_probe_b_voice`. Le `-omk_probe_b_voice` et le `keyup AltLeft` du début du second passage viennent d'Alt tenu à cheval sur deux étapes, pas d'une fuite ;
+- `s13b.pad` : `+omk_probe_any` et `+omk_probe_any_right` déclenchés sous le focus (toucher de la croix droite) ;
+  - passage 1 (ligne 6 du relevé) : `usingKeyboard` passe à `false` (4799) et y reste ; la page reçoit `KeyN` (10809), mais **aucune arête `d0:249` ni `n0:249`** : N a été pressé et le jeu ne l'a pas vu ;
+  - passage 2 (ligne 23 du relevé) : `usingKeyboard` revient à 1 (4038) **avant** l'appui sur N, puis `d0:249` et `n0:249` (4680), N et Alt gauche à la page, `talking` faux, aucun `+omk_probe_b_voice`. Le `-omk_probe_b_voice` et le `keyup AltLeft` du début de ce passage viennent d'Alt tenu à cheval sur deux étapes, pas d'une fuite ;
+  - dans les deux passages, le seul 249 relevé vient de la touche N du clavier : aucune arête 249 venue d'un bouton de la manette ;
 - référence rejouée dans la même suite : `s13.baseline` (sans focus) : `d0:249`, `n0:249`, `+omk_probe_b_voice` sur Alt gauche, mais **`talking` faux** ; `s13.keyboard` (249 non réactivé) : `d0:249` seul, pas de `n0:249` ; `s13.pad` (`keepInput` `true`) : `n0:249`, `+omk_probe_b_voice`, `talking` faux.
 
 **Verdict partiel :**
-- **249 réactivé passe au jeu avec `keepInput` à `false`** : `n0:249` est présent en `s13b.keyboard` et en `s13b.pad`, absent en `s13.keyboard` sans réactivation ;
+- **249 réactivé passe au jeu avec `keepInput` à `false` en modalité clavier seulement** : `n0:249` est présent en `s13b.keyboard` (2 passages sur 2) et absent en `s13.keyboard` sans réactivation. En `s13b.pad`, il n'est présent que lorsque `usingKeyboard` était revenu à 1 avant l'appui (passage 2), donc quand le clavier était la dernière entrée et venait de N. Au passage 1, `usingKeyboard` est resté à `false` et N, reçu par la page, n'a produit aucune arête : **en modalité manette, le 249 n'atteint pas le jeu**. Aucun bouton de la manette n'a produit de 249 ;
 - **Alt gauche ne fuit pas** vers la commande liée avec `keepInput` à `false` ;
 - **les liaisons manette `ANY` partent encore sous le focus** (déjà vu en S2) ;
 - **la transmission de la voix n'est pas jugeable** : `talking` reste faux partout, même sans focus (`s13.baseline`), alors qu'il était vrai à la première session. Le chat vocal ou le micro est inactif sur cette connexion.
 
-**Écart ouvert :** le mainteneur a choisi de ne pas refaire l'essai. À vérifier plus tard avec le chat vocal actif : `omk_probe run s13,s13b <id>` (environ 1 min 20).
+**Écart ouvert :** le mainteneur a choisi de ne pas refaire l'essai. À vérifier plus tard avec le chat vocal actif : `omk_probe run s13,s13b <id>` (environ 1 min 20). L'essai rejoué doit séparer deux gestes en `s13b.pad` : « N au clavier alors que la modalité est restée manette » (`usingKeyboard` à `false` au moment de l'appui) et « bouton de voix de la manette ». Le cas du repli de 5.2 (« 249 réactivé en modalité manette seulement ») n'a pas encore de relevé favorable.
 
 **Effet :** 5.2 (« Voix »), Q6 et point 16 de 8.8 restent selon l'essai : les deux cas de 5.2 sont encore ouverts.
 
