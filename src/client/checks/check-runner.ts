@@ -1,15 +1,40 @@
-import type { RunControl } from '../application/run-control'
-import type { SignalLog } from '../application/signal-log'
 import type { Reporter } from '../infrastructure/reporter'
-import { ReportKind, RunEndReason, type Question } from '../../shared/vocabulary'
+import { Question, ReportKind, RunEndReason } from '../../shared/vocabulary'
+import { checkBindings } from './bindings'
+import type { Check, CheckDeps } from './check-deps'
+import { checkExports, checkLuaExports } from './exports'
+import { checkFocusScope } from './focus-scope'
+import { checkInvoker } from './invoker'
+import { checkPageReach } from './page-reach'
+import { checkRuntime } from './runtime'
 
-export interface CheckDeps {
-  readonly signals: SignalLog
-  readonly control: RunControl
-  readonly now: () => number
+const NO_CHECK = 'aucune vérification pour cette question'
+
+const CHECKS: Readonly<Partial<Record<Question, Check>>> = {
+  [Question.S6]: checkFocusScope,
+  [Question.S7]: checkBindings,
+  [Question.S9]: () => checkRuntime(),
+  [Question.S10]: checkPageReach,
+  [Question.S11]: checkInvoker,
+  [Question.S12]: checkExports,
+  [Question.S14]: () => checkLuaExports(),
 }
 
-export function runCheck(question: Question, _deps: CheckDeps, reporter: Reporter): Promise<RunEndReason> {
-  reporter.report(question, ReportKind.Failure, question, { message: 'vérification non écrite' })
-  return Promise.resolve(RunEndReason.Completed)
+export type { CheckDeps } from './check-deps'
+
+export async function runCheck(question: Question, deps: CheckDeps, reporter: Reporter): Promise<RunEndReason> {
+  const check = CHECKS[question]
+  if (check === undefined) {
+    reporter.report(question, ReportKind.Failure, question, { message: NO_CHECK })
+    return RunEndReason.Completed
+  }
+  reporter.report(question, ReportKind.StepStarted, question, {})
+  try {
+    reporter.report(question, ReportKind.CheckRecorded, question, await check(deps))
+  } catch (failure) {
+    reporter.report(question, ReportKind.Failure, question, { message: String(failure) })
+  }
+  const reason = deps.control.isStopped() ? RunEndReason.Aborted : RunEndReason.Completed
+  reporter.report(question, ReportKind.QuestionDone, question, { reason })
+  return reason
 }
