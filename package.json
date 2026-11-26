@@ -6,8 +6,9 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.pure.json && tsc -p tsconfig.client.json && tsc -p tsconfig.server.json && tsc -p tsconfig.page.json && tsc -p tsconfig.test.json",
     "test": "vitest run",
+    "test:tools": "sh tools/test-tools.sh",
     "build": "node tools/build.mjs",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run typecheck && npm test && npm run test:tools && npm run build"
   },
   "dependencies": {
     "valibot": "1.4.2"
