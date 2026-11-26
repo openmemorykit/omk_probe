@@ -1,0 +1,15 @@
+{
+  "name": "@openmemorykit/probe",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.pure.json && tsc -p tsconfig.client.json && tsc -p tsconfig.server.json && tsc -p tsconfig.page.json && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "build": "node tools/build.mjs",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "valibot": "1.4.2"
+  }
+}

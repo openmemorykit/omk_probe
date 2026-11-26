@@ -1,0 +1,1 @@
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "types": ["@citizenfx/server"] }, "include": ["src/shared", "src/questions", "src/server"] }
