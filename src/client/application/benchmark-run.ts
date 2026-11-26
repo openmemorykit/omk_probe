@@ -1,4 +1,6 @@
-import { calibrationDone, smallestStep, summarizeBatches, targetBatchMs, type BenchmarkPlan, type BenchmarkSummary } from '../domain/validation-benchmark'
+import {
+  calibrationDone, ClockState, smallestStep, summarizeBatches, targetBatchMs, type BenchmarkPlan, type BenchmarkSummary, type ClockReading,
+} from '../domain/validation-benchmark'
 
 export interface BenchmarkPorts {
   readonly now: () => number
@@ -9,6 +11,7 @@ export interface BenchmarkPorts {
 export interface ClockProbe {
   readonly samples: number
   readonly maxReads: number
+  readonly frozenFrames: number
 }
 
 export interface BenchmarkResult extends BenchmarkSummary {
@@ -44,10 +47,23 @@ async function sampleStep(probe: ClockProbe, ports: BenchmarkPorts): Promise<num
   return first === null || second === null ? null : second - first
 }
 
-export async function measureResolution(probe: ClockProbe, ports: BenchmarkPorts, steps: readonly number[] = []): Promise<number | null> {
-  if (steps.length >= probe.samples) return smallestStep(steps)
-  const step = await sampleStep(probe, ports)
-  return step === null ? null : measureResolution(probe, ports, [...steps, step])
+async function frameDelta(probe: ClockProbe, ports: BenchmarkPorts, startedAt: number = ports.now(), frames = 0): Promise<number | null> {
+  if (frames >= probe.frozenFrames) return null
+  await ports.pause()
+  const delta = ports.now() - startedAt
+  return delta > 0 ? delta : frameDelta(probe, ports, startedAt, frames + 1)
+}
+
+async function sampleSteps(probe: ClockProbe, ports: BenchmarkPorts, steps: readonly (number | null)[] = []): Promise<readonly number[]> {
+  if (steps.length >= probe.samples) return steps.filter((step) => step !== null)
+  return sampleSteps(probe, ports, [...steps, await sampleStep(probe, ports)])
+}
+
+export async function readClock(probe: ClockProbe, ports: BenchmarkPorts): Promise<ClockReading> {
+  const delta = await frameDelta(probe, ports)
+  if (delta === null) return { kind: ClockState.Frozen }
+  const step = smallestStep(await sampleSteps(probe, ports))
+  return step === null ? { kind: ClockState.Moving, resolutionMs: delta, measured: false } : { kind: ClockState.Moving, resolutionMs: step, measured: true }
 }
 
 async function calibrate(plan: BenchmarkPlan, targetMs: number, ports: BenchmarkPorts, passes = 1): Promise<Calibration> {

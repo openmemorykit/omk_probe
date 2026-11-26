@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import type { ValueOf } from '../../shared/value-of'
 
 export const PANEL_ROW_COUNT = 1000
 export const VALIDATION_THRESHOLD_MS = 2
@@ -41,6 +42,13 @@ export interface BenchmarkSummary {
 }
 
 export const P95_RATIO = 0.95
+
+export const ClockState = { Frozen: 'frozen', Moving: 'moving' } as const
+export type ClockState = ValueOf<typeof ClockState>
+
+export type ClockReading =
+  | { readonly kind: typeof ClockState.Frozen }
+  | { readonly kind: typeof ClockState.Moving; readonly resolutionMs: number; readonly measured: boolean }
 
 export function buildPanel(rowCount: number): Panel {
   const kinds = Object.values(RowKind)

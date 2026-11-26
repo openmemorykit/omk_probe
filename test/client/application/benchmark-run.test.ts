@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { measureResolution, runBenchmark, type BenchmarkPorts } from '../../../src/client/application/benchmark-run'
+import { readClock, runBenchmark, type BenchmarkPorts } from '../../../src/client/application/benchmark-run'
+import { ClockState } from '../../../src/client/domain/validation-benchmark'
 
 const PLAN = { minTargetBatchMs: 10, resolutionFactor: 10, maxPassesPerBatch: 8192, batches: 30 }
-const PROBE = { samples: 5, maxReads: 100000 }
+const PROBE = { samples: 5, maxReads: 100000, frozenFrames: 10 }
+const SHORT_SPIN = 100
 const PASS_COST_MS = 0.3
 const CHEAP_PASS_MS = 0.05
 const SMALL_CAP = 64
@@ -37,16 +39,25 @@ class FrozenClock {
   }
 }
 
-describe('measureResolution', () => {
+describe('readClock', () => {
   it('finds the step of a coarse clock and of a millisecond clock', async () => {
-    await expect(measureResolution(PROBE, new SteppedClock(COARSE_STEP_MS, 0).ports)).resolves.toBe(COARSE_STEP_MS)
-    await expect(measureResolution(PROBE, new SteppedClock(FINE_STEP_MS, 0).ports)).resolves.toBe(FINE_STEP_MS)
+    await expect(readClock(PROBE, new SteppedClock(COARSE_STEP_MS, 0).ports)).resolves.toEqual({ kind: ClockState.Moving, resolutionMs: COARSE_STEP_MS, measured: true })
+    await expect(readClock(PROBE, new SteppedClock(FINE_STEP_MS, 0).ports)).resolves.toEqual({ kind: ClockState.Moving, resolutionMs: FINE_STEP_MS, measured: true })
   })
 
-  it('gives up on a frozen clock after a bounded number of reads', async () => {
+  it('never takes a slow clock for a frozen one when the reads of one frame run out before its next step', async () => {
+    const reading = await readClock({ ...PROBE, maxReads: SHORT_SPIN }, new SteppedClock(COARSE_STEP_MS, 0).ports)
+    expect(reading.kind).toBe(ClockState.Moving)
+    if (reading.kind !== ClockState.Moving) return
+    expect(reading.measured).toBe(false)
+    expect(reading.resolutionMs).toBeGreaterThanOrEqual(COARSE_STEP_MS)
+    expect(reading.resolutionMs % COARSE_STEP_MS).toBe(0)
+  })
+
+  it('calls a clock frozen only when it stays still from frame to frame, without spinning on it', async () => {
     const clock = new FrozenClock()
-    await expect(measureResolution(PROBE, clock.ports)).resolves.toBeNull()
-    expect(clock.reads).toBeLessThanOrEqual(PROBE.maxReads + 1)
+    await expect(readClock(PROBE, clock.ports)).resolves.toEqual({ kind: ClockState.Frozen })
+    expect(clock.reads).toBe(PROBE.frozenFrames + 1)
   })
 })
 
