@@ -28,9 +28,18 @@ const FUNCTION_KEYS = 2000
 const LONG_KEY_LENGTH = 200
 const NESTING_MARGIN = 2
 const LONG_KEY = 'k'.repeat(LONG_KEY_LENGTH)
+const POISONED_LEVELS_ONCE_SLOW = 18
+const POISONED_LEVELS = [POISONED_LEVELS_ONCE_SLOW, REPORT_MAX_DEPTH - NESTING_MARGIN]
+const POISONED_BUDGET_MS = 50
 
-function nest(levels: number): unknown {
-  return Array.from({ length: levels }).reduce<unknown>((inner) => [inner], 0)
+function nest(levels: number, leaf: unknown = 0): unknown {
+  return Array.from({ length: levels }).reduce<unknown>((inner) => [inner], leaf)
+}
+
+function timed<Result>(work: () => Result): { readonly result: Result; readonly durationMs: number } {
+  const startedAt = Date.now()
+  const result = work()
+  return { result, durationMs: Date.now() - startedAt }
 }
 
 describe('parseReport', () => {
@@ -113,5 +122,22 @@ describe('parseReport', () => {
     refused.forEach((change) => expect(parseReport({ ...WITNESS, data: { ...WITNESS.data, ...change } }).status).toBe(ParseStatus.Invalid))
     const withoutAnswer = Object.fromEntries(Object.entries(WITNESS.data).filter(([key]) => key !== ANSWER_KEY))
     expect(parseReport({ ...WITNESS, data: withoutAnswer }).status).toBe(ParseStatus.Invalid)
+  })
+
+  it.each(POISONED_LEVELS)('refuses %i nested arrays around NaN quickly', (levels) => {
+    const poisoned = { ...VALID, question: null, kind: ReportKind.Notice, data: { deep: nest(levels, Number.NaN) } }
+    const { result, durationMs } = timed(() => parseReport(poisoned))
+    expect(result.status).toBe(ParseStatus.Invalid)
+    expect(durationMs).toBeLessThan(POISONED_BUDGET_MS)
+  })
+
+  it('refuses infinite numbers', () => {
+    expect(parseReport({ ...VALID, data: { far: Number.POSITIVE_INFINITY } }).status).toBe(ParseStatus.Invalid)
+    expect(parseReport({ ...VALID, data: { far: [Number.NEGATIVE_INFINITY] } }).status).toBe(ParseStatus.Invalid)
+  })
+
+  it('still accepts arrays and objects mixed within the limit', () => {
+    const mixed = { rows: [{ name: 'a', values: [1, true, null] }, [['x'], { y: -0.5 }]] }
+    expect(parseReport({ ...VALID, data: mixed })).toEqual({ status: ParseStatus.Accepted, report: { ...VALID, data: mixed } })
   })
 })
