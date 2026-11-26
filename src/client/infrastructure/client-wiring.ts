@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { runSequence } from '../application/question-sequence'
+import { runQuestions, type QuestionRunPorts } from '../application/question-run'
 import type { RunControl } from '../application/run-control'
 import type { SignalLog } from '../application/signal-log'
 import type { StepRunner } from '../application/step-runner'
@@ -10,7 +10,7 @@ import { GamepadButtonPayloadSchema, KeyPayloadSchema, PageCallback, PageSignal,
 import { PeerEvent } from '../../shared/peer-protocol'
 import { ControlPayloadSchema, RunPayloadSchema, TracePayloadSchema, VehiclePayloadSchema } from '../../shared/run-payload'
 import { isMemberOf } from '../../shared/value-of'
-import { ControlAction, EdgeDirection, MappedCommand, NetEvent, ReportKind, RunEndReason, SignalSource, type Question, type SequenceStop } from '../../shared/vocabulary'
+import { ControlAction, EdgeDirection, MappedCommand, NetEvent, ReportKind, RunEndReason, SignalSource, type Question } from '../../shared/vocabulary'
 import { PROBE_MAPPINGS, registerMappings } from './mappings'
 import { onPageCallback } from './page-bridge'
 import type { Reporter } from './reporter'
@@ -23,7 +23,7 @@ export interface ClientServices {
   readonly control: RunControl
 }
 
-const Label = { Config: 'boot', Busy: 'occupé', Vehicle: 'véhicule', Sequence: 'enchaînement' } as const
+const Label = { Config: 'boot', Vehicle: 'véhicule' } as const
 const LOGGED_PEER_EVENTS = [PeerEvent.FocusRead, PeerEvent.PagePingResult, PeerEvent.ExportsRegistered, PeerEvent.HijackArmed]
 
 function relay(services: ClientServices, source: SignalSource, name: string, data: unknown = null): void {
@@ -64,15 +64,8 @@ async function runOne(services: ClientServices, question: Question): Promise<Run
   return runCheck(question, { signals: services.signals, control: services.control, now: () => GetGameTimer() }, services.reporter)
 }
 
-export async function runQuestions(services: ClientServices, questions: readonly Question[], rule: SequenceStop): Promise<void> {
-  if (!services.control.begin()) return services.reporter.report(null, ReportKind.Failure, Label.Busy, { questions: [...questions] })
-  try {
-    const outcome = await runSequence(questions, (question) => runOne(services, question), rule)
-    if (questions.length <= 1) return
-    services.reporter.report(null, ReportKind.Notice, Label.Sequence, { questions: [...questions], rule, ...outcome, done: [...outcome.done], failed: [...outcome.failed] })
-  } finally {
-    services.control.end()
-  }
+function questionRunPorts(services: ClientServices): QuestionRunPorts {
+  return { control: services.control, runOne: (question) => runOne(services, question), report: (question, kind, label, data) => services.reporter.report(question, kind, label, data) }
 }
 
 function reportConfig(services: ClientServices): void {
@@ -91,7 +84,7 @@ export function wireServer(services: ClientServices): void {
     services.reporter.setTrace(payload.on)
     if (firstAnswer) reportConfig(services)
   })
-  onNet(NetEvent.Run, (payload: unknown) => { if (v.is(RunPayloadSchema, payload)) void runQuestions(services, payload.questions, payload.stop) })
+  onNet(NetEvent.Run, (payload: unknown) => { if (v.is(RunPayloadSchema, payload)) void runQuestions(questionRunPorts(services), payload.questions, payload.stop) })
   onNet(NetEvent.Control, (payload: unknown) => {
     if (!v.is(ControlPayloadSchema, payload)) return
     if (payload.action === ControlAction.Stop) { services.control.stop(); services.runner.abort() } else { services.control.skip(); services.runner.skip() }

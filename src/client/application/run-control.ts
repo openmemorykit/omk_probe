@@ -1,6 +1,7 @@
 export interface RunControl {
   begin(): boolean
   end(): void
+  enterQuestion(): void
   stop(): void
   skip(): void
   takeSkip(): boolean
@@ -20,6 +21,7 @@ export function createRunControl(): RunControl {
       return true
     },
     end() { busy = false },
+    enterQuestion() { skipRequested = false },
     stop() { stopped = true },
     skip() { skipRequested = true },
     takeSkip() {

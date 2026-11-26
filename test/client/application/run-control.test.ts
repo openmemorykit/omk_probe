@@ -20,4 +20,14 @@ describe('run control', () => {
     control.begin()
     expect(control.isStopped()).toBe(false)
   })
+
+  it('forgets a skip asked before the current question started', () => {
+    const control = createRunControl()
+    control.begin()
+    control.skip()
+    control.enterQuestion()
+    expect(control.takeSkip()).toBe(false)
+    control.skip()
+    expect(control.takeSkip()).toBe(true)
+  })
 })
