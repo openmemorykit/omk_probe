@@ -7,6 +7,10 @@ const ESCAPE_DIGITS = 4
 const UNIT_SEPARATOR = 0x1f
 const DELETE = 0x7f
 const APPLICATION_PROGRAM_COMMAND = 0x9f
+const ARABIC_LETTER_MARK = 0x061c
+const LEFT_TO_RIGHT_MARK = 0x200e
+const RIGHT_TO_LEFT_MARK = 0x200f
+const BYTE_ORDER_MARK = 0xfeff
 const LINE_SEPARATOR = 0x2028
 const PARAGRAPH_SEPARATOR = 0x2029
 const LEFT_TO_RIGHT_EMBEDDING = 0x202a
@@ -19,6 +23,9 @@ const ESCAPED_RANGES = [
   { from: LINE_SEPARATOR, to: PARAGRAPH_SEPARATOR },
   { from: LEFT_TO_RIGHT_EMBEDDING, to: RIGHT_TO_LEFT_OVERRIDE },
   { from: LEFT_TO_RIGHT_ISOLATE, to: POP_DIRECTIONAL_ISOLATE },
+  { from: ARABIC_LETTER_MARK, to: ARABIC_LETTER_MARK },
+  { from: LEFT_TO_RIGHT_MARK, to: RIGHT_TO_LEFT_MARK },
+  { from: BYTE_ORDER_MARK, to: BYTE_ORDER_MARK },
 ]
 const ESCAPED_CHARACTERS = new RegExp(`[${ESCAPED_RANGES.map((range) => `${String.fromCharCode(range.from)}-${String.fromCharCode(range.to)}`).join('')}]`, 'g')
 

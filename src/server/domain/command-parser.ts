@@ -30,11 +30,11 @@ const QUESTION_SEPARATOR = ','
 const CONSOLE_NEEDS_ID = 'Depuis la console, ajoute l\'id du joueur.'
 
 export function parseCommand(source: number, args: readonly string[]): ParsedCommand {
-  const [word, first, second] = args
+  const [word, first, second, ...extra] = args
   if (word === undefined) return usage(USAGE)
   if (isMemberOf(Question, word)) return withPlayer(source, first, (playerId) => ({ kind: CommandKind.RunQuestion, question: word, playerId }))
   switch (word) {
-    case ProbeCommand.Run: return parseRun(source, first, second)
+    case ProbeCommand.Run: return extra.length > 0 ? usage(USAGE) : parseRun(source, first, second)
     case ProbeCommand.All: return withPlayer(source, first, (playerId) => ({ kind: CommandKind.RunAutomatic, playerId }))
     case ProbeCommand.Next: return withPlayer(source, first, (playerId) => ({ kind: CommandKind.Control, action: ControlAction.Next, playerId }))
     case ProbeCommand.Stop: return withPlayer(source, first, (playerId) => ({ kind: CommandKind.Control, action: ControlAction.Stop, playerId }))

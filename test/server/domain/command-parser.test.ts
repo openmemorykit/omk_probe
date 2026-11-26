@@ -37,6 +37,10 @@ describe('parseCommand', () => {
     expect(parseCommand(CONSOLE_SOURCE, [ProbeCommand.Run, Question.S9]).kind).toBe(CommandKind.Usage)
   })
 
+  it('refuses anything after the id of run', () => {
+    expect(parseCommand(CONSOLE_SOURCE, [ProbeCommand.Run, Question.S9, PLAYER_ID, UNKNOWN_WORD]).kind).toBe(CommandKind.Usage)
+  })
+
   it('runs a question on the caller in game', () => {
     expect(parseCommand(PLAYER_SOURCE, [Question.S1])).toEqual({ kind: CommandKind.RunQuestion, question: Question.S1, playerId: String(PLAYER_SOURCE) })
   })
