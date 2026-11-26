@@ -23,6 +23,11 @@ on(PeerEvent.ReleaseFocus, () => {
   SetNuiFocusKeepInput(false)
   reportFocus()
 })
+on('onResourceStop', (resourceName: string) => {
+  if (resourceName !== GetCurrentResourceName()) return
+  SetNuiFocus(false, false)
+  SetNuiFocusKeepInput(false)
+})
 on(PeerEvent.PagePing, () => SendNuiMessage(JSON.stringify({ type: ToPage.PeerPing })))
 RegisterNuiCallbackType(PageCallback.FetchResult)
 on(`__cfx_nui:${PageCallback.FetchResult}`, (body: unknown, reply: (answer: object) => void) => {

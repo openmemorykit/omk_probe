@@ -11,6 +11,7 @@ const MODEL_TIMEOUT_MS = 5000
 const MODEL_POLL_MS = 50
 const DRIVER_SEAT = -1
 let spawned: number | null = null
+let requestCount = 0
 
 async function loadModel(model: string): Promise<boolean> {
   RequestModel(model)
@@ -19,12 +20,19 @@ async function loadModel(model: string): Promise<boolean> {
   return HasModelLoaded(model)
 }
 
-export async function setVehicle(kind: VehicleKind): Promise<string> {
-  if (spawned !== null) DeleteEntity(spawned)
+export function removeVehicle(): void {
+  if (spawned !== null && DoesEntityExist(spawned)) DeleteEntity(spawned)
   spawned = null
+}
+
+export async function setVehicle(kind: VehicleKind): Promise<string> {
+  requestCount += 1
+  const request = requestCount
+  removeVehicle()
   const model = VEHICLE_MODELS[kind]
   if (model === null) return 'véhicule retiré'
   if (!(await loadModel(model))) return `modèle ${model} non chargé`
+  if (request !== requestCount) return 'remplacé par une commande plus récente'
   const ped = PlayerPedId()
   const [x = 0, y = 0, z = 0] = GetEntityCoords(ped, true)
   spawned = CreateVehicle(model, x, y, z, GetEntityHeading(ped), true, false)

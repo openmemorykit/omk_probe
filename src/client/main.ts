@@ -3,6 +3,7 @@ import { createSignalLog } from './application/signal-log'
 import { createStepRunner } from './application/step-runner'
 import { wirePage, wirePeers, wireServer } from './infrastructure/client-wiring'
 import { releaseFocus } from './infrastructure/native-actions'
+import { removeVehicle } from './infrastructure/vehicle'
 import { createNativePorts } from './infrastructure/native-ports'
 import { createReporter } from './infrastructure/reporter'
 import { NetEvent, ResourceName } from '../shared/vocabulary'
@@ -17,6 +18,10 @@ if (GetCurrentResourceName() !== ResourceName.Probe) {
   wirePage(services)
   wirePeers(services)
   wireServer(services)
-  on(GameEvent.ResourceStop, (resourceName: string) => { if (resourceName === GetCurrentResourceName()) releaseFocus() })
+  on(GameEvent.ResourceStop, (resourceName: string) => {
+    if (resourceName !== GetCurrentResourceName()) return
+    releaseFocus()
+    removeVehicle()
+  })
   emitNet(NetEvent.Hello)
 }
