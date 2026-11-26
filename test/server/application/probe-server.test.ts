@@ -15,7 +15,9 @@ const REPORT = { question: Question.S5, kind: ReportKind.StepStarted, label: LAB
 const PREFIX = '[omk_probe]'
 const ABSENT_WORD = 'absent'
 const REFUSED_WORD = 'refusé'
-const FORGED_KEY = `x\n${PREFIX} joueur 9 s1 stepDone forged {}`
+const CSI_CODE = 0x9b
+const CSI = String.fromCharCode(CSI_CODE)
+const FORGED_KEYS = ['\n', '\r', CSI].map((separator) => `x${separator}${PREFIX} joueur 9 s1 stepDone forged {}`)
 const LINE_BREAKS = /[\n\r]/
 
 interface Sent { readonly playerId: string; readonly event: string; readonly payload: unknown }
@@ -107,11 +109,11 @@ describe('probe server', () => {
     expect(fake.replies.some((text) => text.includes(PLAYER) && text.includes(LABEL))).toBe(true)
   })
 
-  it.fails('keeps one line when a refused report carries a client key with line breaks (formatServerLine does not escape)', () => {
+  it.each(FORGED_KEYS)('keeps one line when a refused report carries a client key with a control character', (forgedKey) => {
     const fake = fakePorts()
-    const data = { [FORGED_KEY]: undefined }
+    const data = { [forgedKey]: undefined }
     createProbeServer(fake.ports, { traceByDefault: true }).handleReport(PLAYER, { ...REPORT, data })
     expect(fake.lines.some((line) => line.includes(REFUSED_WORD))).toBe(true)
-    expect(fake.lines.every((line) => !LINE_BREAKS.test(line))).toBe(true)
+    expect(fake.lines.every((line) => !LINE_BREAKS.test(line) && !line.includes(CSI))).toBe(true)
   })
 })

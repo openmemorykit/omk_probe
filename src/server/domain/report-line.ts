@@ -4,6 +4,8 @@ const PREFIX = '[omk_probe]'
 const NO_QUESTION = '-'
 const HEX_RADIX = 16
 const ESCAPE_DIGITS = 4
+const LINE_FEED = 0x0a
+const CARRIAGE_RETURN = 0x0d
 const DELETE = 0x7f
 const APPLICATION_PROGRAM_COMMAND = 0x9f
 const LINE_SEPARATOR = 0x2028
@@ -13,6 +15,8 @@ const RIGHT_TO_LEFT_OVERRIDE = 0x202e
 const LEFT_TO_RIGHT_ISOLATE = 0x2066
 const POP_DIRECTIONAL_ISOLATE = 0x2069
 const ESCAPED_RANGES = [
+  { from: LINE_FEED, to: LINE_FEED },
+  { from: CARRIAGE_RETURN, to: CARRIAGE_RETURN },
   { from: DELETE, to: APPLICATION_PROGRAM_COMMAND },
   { from: LINE_SEPARATOR, to: PARAGRAPH_SEPARATOR },
   { from: LEFT_TO_RIGHT_EMBEDDING, to: RIGHT_TO_LEFT_OVERRIDE },
@@ -26,7 +30,7 @@ export function formatReportLine(playerId: string, report: Report): string {
 }
 
 export function formatServerLine(text: string): string {
-  return `${PREFIX} ${text}`
+  return `${PREFIX} ${escapeCharacters(text)}`
 }
 
 function escapeCharacters(json: string): string {
