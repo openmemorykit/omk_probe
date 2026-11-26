@@ -4,6 +4,8 @@ import { InvokerVia, PeerEvent, PeerExport, type EchoResult } from '../shared/pe
 import { ResourceName } from '../shared/vocabulary'
 
 const NO_INVOKER = ''
+const GameEvent = { ResourceStop: 'onResourceStop' } as const
+const WATCHED_STOPS: readonly string[] = [ResourceName.Peer, ResourceName.Probe]
 
 function reportFocus(): void {
   emit(PeerEvent.FocusRead, { sender: ResourceName.Peer, focused: IsNuiFocused(), keepInput: IsNuiFocusKeepingInput() })
@@ -23,8 +25,8 @@ on(PeerEvent.ReleaseFocus, () => {
   SetNuiFocusKeepInput(false)
   reportFocus()
 })
-on('onResourceStop', (resourceName: string) => {
-  if (resourceName !== GetCurrentResourceName()) return
+on(GameEvent.ResourceStop, (resourceName: string) => {
+  if (!WATCHED_STOPS.includes(resourceName)) return
   SetNuiFocus(false, false)
   SetNuiFocusKeepInput(false)
 })
