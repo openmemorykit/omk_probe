@@ -70,7 +70,7 @@ export type ControlRead = ValueOf<typeof ControlRead>
 export const StepEndReason = { Completed: 'completed', Timeout: 'timeout', Skipped: 'skipped', Aborted: 'aborted' } as const
 export type StepEndReason = ValueOf<typeof StepEndReason>
 
-export const RunEndReason = { Completed: 'completed', Aborted: 'aborted' } as const
+export const RunEndReason = { Completed: 'completed', Aborted: 'aborted', Failed: 'failed' } as const
 export type RunEndReason = ValueOf<typeof RunEndReason>
 
 export const MappedCommand = {

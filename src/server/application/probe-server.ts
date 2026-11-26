@@ -86,6 +86,7 @@ function orderMessage(order: Order): [NetEvent, JsonObject] {
   switch (order.kind) {
     case CommandKind.RunQuestion: return [NetEvent.Run, { questions: [order.question] }]
     case CommandKind.RunAutomatic: return [NetEvent.Run, { questions: [...AUTOMATIC_QUESTIONS] }]
+    case CommandKind.RunSequence: return [NetEvent.Run, { questions: [...order.questions] }]
     case CommandKind.Control: return [NetEvent.Control, { action: order.action }]
     case CommandKind.Vehicle: return [NetEvent.Vehicle, { vehicle: order.vehicle }]
   }

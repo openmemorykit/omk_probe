@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 line="$*"
-case "$line" in '' | *[!a-z0-9_\ ]*) echo "Commande refusée : minuscules, chiffres, _ et espaces seulement." >&2; exit 1 ;; esac
+case "$line" in '' | *[!a-z0-9_,\ ]*) echo "Commande refusée : minuscules, chiffres, _, virgules et espaces seulement." >&2; exit 1 ;; esac
 # Only the probe's own commands: omk_probe ..., refresh, or restart, ensure, stop of one probe.
 case "$line" in
   'omk_probe' | 'omk_probe '* | 'refresh') ;;

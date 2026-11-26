@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { runSequence } from '../application/question-sequence'
 import type { RunControl } from '../application/run-control'
 import type { SignalLog } from '../application/signal-log'
 import type { StepRunner } from '../application/step-runner'
@@ -22,7 +23,7 @@ export interface ClientServices {
   readonly control: RunControl
 }
 
-const Label = { Config: 'boot', Busy: 'occupé', Vehicle: 'véhicule' } as const
+const Label = { Config: 'boot', Busy: 'occupé', Vehicle: 'véhicule', Sequence: 'enchaînement' } as const
 const LOGGED_PEER_EVENTS = [PeerEvent.FocusRead, PeerEvent.PagePingResult, PeerEvent.ExportsRegistered, PeerEvent.HijackArmed]
 
 function relay(services: ClientServices, source: SignalSource, name: string, data: unknown = null): void {
@@ -66,9 +67,8 @@ async function runOne(services: ClientServices, question: Question): Promise<Run
 export async function runQuestions(services: ClientServices, questions: readonly Question[]): Promise<void> {
   if (!services.control.begin()) return services.reporter.report(null, ReportKind.Failure, Label.Busy, { questions: [...questions] })
   try {
-    for (const question of questions) {
-      if ((await runOne(services, question)) === RunEndReason.Aborted) break
-    }
+    const outcome = await runSequence(questions, (question) => runOne(services, question))
+    if (questions.length > 1) services.reporter.report(null, ReportKind.Notice, Label.Sequence, { questions: [...questions], ...outcome, done: [...outcome.done] })
   } finally {
     services.control.end()
   }

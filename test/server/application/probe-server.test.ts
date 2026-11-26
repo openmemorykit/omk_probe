@@ -74,6 +74,12 @@ describe('probe server', () => {
     expect(fake.sent[0]?.payload).toEqual({ questions: AUTOMATIC_QUESTIONS })
   })
 
+  it('sends a list of questions in one order on run', () => {
+    const fake = fakePorts()
+    createProbeServer(fake.ports, { traceByDefault: true }).handleCommand(CONSOLE_SOURCE, [ProbeCommand.Run, `${Question.S13b},${Question.S9}`, PLAYER])
+    expect(fake.sent).toEqual([{ playerId: PLAYER, event: NetEvent.Run, payload: { questions: [Question.S13b, Question.S9] } }])
+  })
+
   it('refuses a player who is not connected', () => {
     const fake = fakePorts()
     createProbeServer(fake.ports, { traceByDefault: true }).handleCommand(CONSOLE_SOURCE, [Question.S5, ABSENT])

@@ -85,12 +85,12 @@ for signal in TERM HUP; do
 done
 
 # console.sh: characters and verbs are both filtered, nothing refused reaches ssh.
-for bad in 'omk_probe; reboot' quit 'stop dev_whitelist' 'restart omk_probe_x' 'ensure omk_probe omk_probe_b' '   ' "$(printf 'omk_probe\nquit')" 'refresh now'; do
+for bad in 'omk_probe; reboot' 'omk_probe run s13b.s9 1' quit 'stop dev_whitelist' 'restart omk_probe_x' 'ensure omk_probe omk_probe_b' '   ' "$(printf 'omk_probe\nquit')" 'refresh now'; do
   reset_log
   expect "console refuse '$(printf '%s' "$bad" | tr '\n' '|')'" 1 sh "$probe/tools/console.sh" "$bad"
   [ "$(ssh_calls)" = 0 ] || fail "console a appelé ssh pour '$bad'"
 done
-for good in 'omk_probe debug' 'omk_probe s9 1' 'stop omk_probe_b' 'restart omk_probe' 'ensure omk_probe_c' refresh; do
+for good in 'omk_probe debug' 'omk_probe s9 1' 'omk_probe run s13b,s9 1' 'stop omk_probe_b' 'restart omk_probe' 'ensure omk_probe_c' refresh; do
   reset_log
   expect "console accepte '$good'" 0 env OMK_CONSOLE_WAIT_S=0 sh "$probe/tools/console.sh" $good
   grep -q -- '--detach-keys=ctrl-p,ctrl-q' "$FAKE_SSH_LOG" || fail "console sans --detach-keys pour '$good'"

@@ -29,12 +29,14 @@ export async function runCheck(question: Question, deps: CheckDeps, reporter: Re
     return RunEndReason.Completed
   }
   reporter.report(question, ReportKind.StepStarted, question, {})
+  let failed = false
   try {
     reporter.report(question, ReportKind.CheckRecorded, question, await check(deps))
   } catch (failure) {
+    failed = true
     reporter.report(question, ReportKind.Failure, question, { message: String(failure) })
   }
-  const reason = deps.control.isStopped() ? RunEndReason.Aborted : RunEndReason.Completed
+  const reason = deps.control.isStopped() ? RunEndReason.Aborted : failed ? RunEndReason.Failed : RunEndReason.Completed
   reporter.report(question, ReportKind.QuestionDone, question, { reason })
   return reason
 }
