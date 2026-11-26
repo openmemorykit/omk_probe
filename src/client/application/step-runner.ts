@@ -196,13 +196,16 @@ class StepRunnerRuntime implements StepRunner {
   private finish(reason: RunEndReason): void {
     const question = this.question
     const resolve = this.resolveRun
-    this.ports.stopFrameLoop()
-    this.ports.hidePage()
-    if (question !== null) this.ports.report(question, ReportKind.QuestionDone, question, { reason })
-    this.question = null
-    this.cursor = null
-    this.resolveRun = null
-    resolve?.(reason)
+    try {
+      this.ports.stopFrameLoop()
+      this.ports.hidePage()
+      if (question !== null) this.ports.report(question, ReportKind.QuestionDone, question, { reason })
+    } finally {
+      this.question = null
+      this.cursor = null
+      this.resolveRun = null
+      resolve?.(reason)
+    }
   }
 }
 

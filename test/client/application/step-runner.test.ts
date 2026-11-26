@@ -38,6 +38,7 @@ class FakeGame {
   frame = START_FRAME
   held = false
   nativeFailure: Error | null = null
+  hideFailure: Error | null = null
   camera = THIRD_PERSON
   situation: Situation = Situation.OnFoot
   edges: readonly EdgeReading[] = []
@@ -66,7 +67,7 @@ class FakeGame {
     restoreCamera: (reading) => { this.restored.push(reading) },
     showStep: () => undefined,
     showWaiting: () => undefined,
-    hidePage: () => undefined,
+    hidePage: () => { if (this.hideFailure !== null) throw this.hideFailure },
     report: (_question, kind, label, data) => { this.reports.push({ kind, label, data }) },
   }
 
@@ -215,6 +216,17 @@ describe('step runner', () => {
     expect(JSON.stringify(failures[0]?.data)).toContain('native cassée')
     game.tick()
     expect(game.reports.filter((reported) => reported.kind === ReportKind.Failure)).toHaveLength(1)
+  })
+
+  it('is free again when finishing throws', async () => {
+    const game = new FakeGame()
+    const runner = createStepRunner(game.ports)
+    const done = runner.run(Question.S1, [step('s1.test', INSTRUCTION, { focus: FOCUS_PAD })])
+    game.tickFor(COUNTDOWN_MS)
+    game.hideFailure = new Error('page absente')
+    expect(() => runner.abort()).toThrow('page absente')
+    await expect(done).resolves.toBe(RunEndReason.Aborted)
+    expect(runner.isRunning()).toBe(false)
   })
 
   it('reports why it waits', () => {
