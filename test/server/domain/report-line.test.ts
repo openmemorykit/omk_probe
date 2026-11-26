@@ -11,14 +11,18 @@ const MAX_DURATION_MS = 20000
 const PREFIX = '[omk_probe]'
 const FORGED = `x\n${PREFIX} joueur 9 s1 stepDone forged {}\r\n${PREFIX} joueur 9`
 const LINE_BREAKS = /[\n\r]/
-const LINE_START_PREFIX = /^\[omk_probe\]/m
+const PREFIX_OCCURRENCES = 3
+const DELETE = 0x7f
+const CSI = 0x9b
+const RIGHT_TO_LEFT_OVERRIDE = 0x202e
+const LEFT_TO_RIGHT_ISOLATE = 0x2066
+const NEXT_LINE = 0x85
 const LINE_SEPARATOR = 0x2028
 const PARAGRAPH_SEPARATOR = 0x2029
-const NEXT_LINE = 0x85
-const SEPARATOR_CODES = [LINE_SEPARATOR, PARAGRAPH_SEPARATOR, NEXT_LINE]
-const SEPARATORS = String.fromCharCode(...SEPARATOR_CODES)
-const SEPARATOR_PATTERN = new RegExp(`[${SEPARATORS}]`)
-const ESCAPED_SEPARATORS = '\\u2028\\u2029\\u0085'
+const HEX_RADIX = 16
+const ESCAPE_DIGITS = 4
+const DANGEROUS_CODES = [DELETE, NEXT_LINE, CSI, LINE_SEPARATOR, PARAGRAPH_SEPARATOR, RIGHT_TO_LEFT_OVERRIDE, LEFT_TO_RIGHT_ISOLATE]
+const DANGEROUS_CASES = DANGEROUS_CODES.map((code) => ({ char: String.fromCharCode(code), escaped: `\\u${code.toString(HEX_RADIX).padStart(ESCAPE_DIGITS, '0')}` }))
 const FORGERY_SOURCES = [{ data: { note: FORGED } }, { data: { [FORGED]: 1 } }]
 
 describe('formatReportLine', () => {
@@ -34,12 +38,13 @@ describe('formatReportLine', () => {
   it.each(FORGERY_SOURCES)('keeps one line when the client puts line breaks and the prefix in a key or a value', ({ data }) => {
     const line = formatReportLine(PLAYER, { question: null, kind: ReportKind.Config, label: CONFIG_LABEL, data })
     expect(line).not.toMatch(LINE_BREAKS)
-    expect(line.match(LINE_START_PREFIX)?.length).toBe(1)
+    expect(line.split(PREFIX).length - 1).toBe(PREFIX_OCCURRENCES)
+    expect(line.startsWith(PREFIX)).toBe(true)
   })
 
-  it('escapes the Unicode line separators', () => {
-    const line = formatReportLine(PLAYER, { question: null, kind: ReportKind.Config, label: CONFIG_LABEL, data: { note: SEPARATORS } })
-    expect(line).not.toMatch(SEPARATOR_PATTERN)
-    expect(line).toContain(ESCAPED_SEPARATORS)
+  it.each(DANGEROUS_CASES)('escapes the control or direction character $escaped', ({ char, escaped }) => {
+    const line = formatReportLine(PLAYER, { question: null, kind: ReportKind.Config, label: CONFIG_LABEL, data: { [`k${char}`]: `a${char}b` } })
+    expect(line).not.toContain(char)
+    expect(line).toContain(`a${escaped}b`)
   })
 })
