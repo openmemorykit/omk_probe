@@ -18,6 +18,7 @@ const title = element<HTMLDivElement>('#title')
 const instruction = element<HTMLDivElement>('#instruction')
 const field = element<HTMLInputElement>('#field')
 let gamepadPolling = false
+let pollGeneration = 0
 let pressedButtons: readonly boolean[] = []
 
 function show(heading: string, text: string, withField: boolean): void {
@@ -36,21 +37,23 @@ function hide(): void {
   gamepadPolling = false
 }
 
-function pollGamepad(): void {
-  if (!gamepadPolling) return
+function pollGamepad(generation: number): void {
+  if (!gamepadPolling || generation !== pollGeneration) return
   const pad = navigator.getGamepads().find((candidate) => candidate !== null) ?? null
   const buttons = pad === null ? [] : pad.buttons.map((button) => button.pressed)
   buttons.forEach((pressed, index) => {
     if (pressed !== (pressedButtons[index] ?? false)) void postToSelf(PageCallback.GamepadButton, { index, pressed })
   })
   pressedButtons = buttons
-  requestAnimationFrame(pollGamepad)
+  requestAnimationFrame(() => pollGamepad(generation))
 }
 
 function startGamepadPolling(enabled: boolean): void {
   gamepadPolling = enabled
+  pollGeneration += 1
   pressedButtons = []
-  if (enabled) requestAnimationFrame(pollGamepad)
+  const generation = pollGeneration
+  if (enabled) requestAnimationFrame(() => pollGamepad(generation))
 }
 
 function handle(message: ToPageMessage): void {
