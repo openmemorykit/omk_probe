@@ -67,15 +67,15 @@ class StepRunnerRuntime implements StepRunner {
   }
 
   private onFrame(): void {
+    const question = this.question
     try {
       this.frame()
     } catch (failure) {
-      this.failFrame(failure)
+      this.failFrame(question, failure)
     }
   }
 
-  private failFrame(failure: unknown): void {
-    const question = this.question
+  private failFrame(question: Question | null, failure: unknown): void {
     try {
       this.abort()
     } finally {

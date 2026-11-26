@@ -229,6 +229,21 @@ describe('step runner', () => {
     expect(runner.isRunning()).toBe(false)
   })
 
+  it('logs the failure once when finishing throws inside a frame', async () => {
+    const game = new FakeGame()
+    const runner = createStepRunner(game.ports)
+    const done = runner.run(Question.S1, [step('s1.test', INSTRUCTION, { focus: FOCUS_PAD, end: pressesOf([pageKeyDown(PageKeyCode.KeyK)], 1) })])
+    game.tickFor(COUNTDOWN_MS)
+    runner.signal(SignalSource.PageKey, KEY_K)
+    game.hideFailure = new Error('page absente')
+    game.tickFor(SETTLE_MS + FRAME_MS)
+    await expect(done).resolves.toBe(RunEndReason.Completed)
+    const failures = game.reports.filter((reported) => reported.kind === ReportKind.Failure)
+    expect(failures).toHaveLength(1)
+    expect(JSON.stringify(failures[0]?.data)).toContain('page absente')
+    expect(runner.isRunning()).toBe(false)
+  })
+
   it('reports why it waits', () => {
     const game = new FakeGame()
     void createStepRunner(game.ports).run(Question.S5, [step('s5.test', INSTRUCTION, { requires: Situation.Car })])
