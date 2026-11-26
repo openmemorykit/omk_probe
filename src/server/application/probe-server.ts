@@ -1,6 +1,6 @@
 import { AUTOMATIC_QUESTIONS } from '../../questions/catalog'
 import type { JsonObject } from '../../shared/json'
-import { parseReport, ParseStatus, REPORT_MAX_JSON_LENGTH } from '../../shared/report'
+import { parseReport, ParseStatus, REPORT_MAX_JSON_LENGTH, type ParseOutcome } from '../../shared/report'
 import { NetEvent, Toggle } from '../../shared/vocabulary'
 import { CommandKind, parseCommand, type ParsedCommand } from '../domain/command-parser'
 import { fullBucket, REPORT_BUCKET, takeToken, type TokenBucket } from '../domain/rate-limit'
@@ -40,6 +40,8 @@ type Order = Extract<ParsedCommand, { playerId: string }>
 type TraceCommand = Extract<ParsedCommand, { kind: typeof CommandKind.Trace }>
 
 const NO_REPORT = 'aucun'
+const REASON_ISSUES = 3
+const REASON_ISSUE_LENGTH = 80
 const toggleWord = (on: boolean): string => (on ? Toggle.On : Toggle.Off)
 const freshPlayer = (nowMs: number): PlayerState => ({ bucket: fullBucket(REPORT_BUCKET, nowMs), lastReport: NO_REPORT, limited: 0 })
 const playerState = (state: ServerState, playerId: string, nowMs: number): PlayerState => state.players[playerId] ?? freshPlayer(nowMs)
@@ -49,18 +51,35 @@ export function initialServerState(traceByDefault: boolean): ServerState {
   return { sessions: createTraceSessions(traceByDefault), players: {} }
 }
 
-export function receiveReport(state: ServerState, playerId: string, payload: unknown, nowMs: number): { state: ServerState; line: string | null } {
-  if (!isTraced(state.sessions, playerId)) return { state, line: null }
+export function admitReport(state: ServerState, playerId: string, nowMs: number): { state: ServerState; allowed: boolean } {
   const player = playerState(state, playerId, nowMs)
   const taken = takeToken(player.bucket, REPORT_BUCKET, nowMs)
-  if (!taken.allowed) return { state: withPlayer(state, playerId, { ...player, bucket: taken.bucket, limited: player.limited + 1 }), line: null }
-  const outcome = parseReport(payload)
-  if (outcome.status === ParseStatus.Accepted) {
-    const updated = { ...player, bucket: taken.bucket, lastReport: `${outcome.report.kind} ${outcome.report.label}` }
-    return { state: withPlayer(state, playerId, updated), line: formatReportLine(playerId, outcome.report) }
+  const limited = taken.allowed ? player.limited : player.limited + 1
+  return { state: withPlayer(state, playerId, { ...player, bucket: taken.bucket, limited }), allowed: taken.allowed }
+}
+
+function refusalReason(issues: readonly string[]): string {
+  const shown = issues.slice(0, REASON_ISSUES).map((issue) => issue.slice(0, REASON_ISSUE_LENGTH))
+  const hidden = issues.length - shown.length
+  return hidden > 0 ? `${shown.join(', ')} (+${hidden})` : shown.join(', ')
+}
+
+function describeReason(outcome: Exclude<ParseOutcome, { status: typeof ParseStatus.Accepted }>): string {
+  switch (outcome.status) {
+    case ParseStatus.TooLarge: return `${outcome.length} caractères`
+    case ParseStatus.TooDeep: return `profondeur au-delà de ${outcome.maxDepth}`
+    case ParseStatus.Invalid: return refusalReason(outcome.issues)
   }
-  const reason = outcome.status === ParseStatus.TooLarge ? `${outcome.length} caractères` : outcome.issues.join(', ')
-  return { state: withPlayer(state, playerId, { ...player, bucket: taken.bucket }), line: formatServerLine(`compte rendu refusé, joueur ${playerId} : ${reason}`) }
+}
+
+function describeReport(state: ServerState, playerId: string, payload: unknown, nowMs: number): { state: ServerState; line: string | null } {
+  const outcome = parseReport(payload)
+  if (outcome.status !== ParseStatus.Accepted) {
+    return { state, line: formatServerLine(`compte rendu refusé, joueur ${playerId} : ${describeReason(outcome)}`) }
+  }
+  const player = playerState(state, playerId, nowMs)
+  const updated = { ...player, lastReport: `${outcome.report.kind} ${outcome.report.label}` }
+  return { state: withPlayer(state, playerId, updated), line: formatReportLine(playerId, outcome.report) }
 }
 
 function orderMessage(order: Order): [NetEvent, JsonObject] {
@@ -106,13 +125,20 @@ class ProbeServerRuntime implements ProbeServer {
   }
 
   handleReport(playerId: string, payload: unknown): void {
-    const received = receiveReport(this.state, playerId, payload, this.ports.nowMs())
-    this.state = received.state
-    if (received.line !== null) this.ports.log(received.line)
+    if (!isTraced(this.state.sessions, playerId)) return
+    const nowMs = this.ports.nowMs()
+    const admitted = admitReport(this.state, playerId, nowMs)
+    this.state = admitted.state
+    if (!admitted.allowed) return
+    const described = describeReport(this.state, playerId, payload, nowMs)
+    this.state = described.state
+    if (described.line !== null) this.ports.log(described.line)
   }
 
   handleHello(playerId: string): void {
-    this.state = withPlayer(this.state, playerId, freshPlayer(this.ports.nowMs()))
+    const admitted = admitReport(this.state, playerId, this.ports.nowMs())
+    this.state = admitted.state
+    if (!admitted.allowed) return
     const on = isTraced(this.state.sessions, playerId)
     this.ports.sendToPlayer(playerId, NetEvent.Trace, { on })
     this.ports.log(formatServerLine(`joueur ${playerId} prêt, journal ${toggleWord(on)}`))

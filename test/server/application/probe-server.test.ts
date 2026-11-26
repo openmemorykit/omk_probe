@@ -17,8 +17,22 @@ const ABSENT_WORD = 'absent'
 const REFUSED_WORD = 'refusé'
 const CSI_CODE = 0x9b
 const CSI = String.fromCharCode(CSI_CODE)
-const FORGED_KEYS = ['\n', '\r', CSI].map((separator) => `x${separator}${PREFIX} joueur 9 s1 stepDone forged {}`)
-const LINE_BREAKS = /[\n\r]/
+const ESCAPE_CODE = 0x1b
+const VERTICAL_TAB_CODE = 0x0b
+const FORM_FEED_CODE = 0x0c
+const LONG_KEY_LENGTH = 200
+const ESCAPE = String.fromCharCode(ESCAPE_CODE)
+const VERTICAL_TAB = String.fromCharCode(VERTICAL_TAB_CODE)
+const FORM_FEED = String.fromCharCode(FORM_FEED_CODE)
+const NULL_CHARACTER = String.fromCharCode(0)
+const UNIT_SEPARATOR = 0x1f
+const DEEP_LEVELS = 3000
+const FUNCTION_KEYS = 2000
+const LONG_KEY = 'k'.repeat(LONG_KEY_LENGTH)
+const ROUNDS = 5
+const BURST = 45
+const SHORT_LINE = 512
+const FORGED_KEYS = ['\n', '\r', CSI, `${ESCAPE}[`, VERTICAL_TAB, FORM_FEED, NULL_CHARACTER].map((separator) => `x${separator}${PREFIX} joueur 9 s1 stepDone forged {}`)
 
 interface Sent { readonly playerId: string; readonly event: string; readonly payload: unknown }
 
@@ -114,6 +128,52 @@ describe('probe server', () => {
     const data = { [forgedKey]: undefined }
     createProbeServer(fake.ports, { traceByDefault: true }).handleReport(PLAYER, { ...REPORT, data })
     expect(fake.lines.some((line) => line.includes(REFUSED_WORD))).toBe(true)
-    expect(fake.lines.every((line) => !LINE_BREAKS.test(line) && !line.includes(CSI))).toBe(true)
+    expect(fake.lines.every((line) => !Array.from(line).some((char) => char.charCodeAt(0) <= UNIT_SEPARATOR || char === CSI))).toBe(true)
+  })
+
+  it('keeps the limit when hello is interleaved with reports', () => {
+    const fake = fakePorts()
+    const server = createProbeServer(fake.ports, { traceByDefault: true })
+    Array.from({ length: ROUNDS }).forEach(() => {
+      Array.from({ length: BURST }).forEach(() => server.handleReport(PLAYER, REPORT))
+      server.handleHello(PLAYER)
+    })
+    expect(fake.lines.length).toBeLessThanOrEqual(REPORT_BUCKET.capacity)
+  })
+
+  it('counts the hello in the limiter and keeps what debug knows', () => {
+    const fake = fakePorts()
+    const server = createProbeServer(fake.ports, { traceByDefault: true })
+    Array.from({ length: REPORT_BUCKET.capacity }).forEach(() => server.handleReport(PLAYER, REPORT))
+    server.handleHello(PLAYER)
+    server.handleReport(PLAYER, REPORT)
+    server.handleCommand(CONSOLE_SOURCE, [ProbeCommand.Debug])
+    expect(fake.lines.length).toBe(REPORT_BUCKET.capacity)
+    expect(fake.replies.some((text) => text.includes(LABEL) && text.includes('coupés par le débit 2'))).toBe(true)
+  })
+
+  it('refuses a report nested too deep with a reason, and still limits it', () => {
+    const fake = fakePorts()
+    const server = createProbeServer(fake.ports, { traceByDefault: true })
+    const deep = Array.from({ length: DEEP_LEVELS }).reduce<unknown>((inner) => [inner], 0)
+    Array.from({ length: REPORT_BUCKET.capacity + 1 }).forEach(() => server.handleReport(PLAYER, { ...REPORT, data: { deep } }))
+    expect(fake.lines.length).toBe(REPORT_BUCKET.capacity)
+    expect(fake.lines[0]).toContain('profond')
+  })
+
+  it('refuses function keys for their size and writes a short line', () => {
+    const fake = fakePorts()
+    const data = Object.fromEntries(Array.from({ length: FUNCTION_KEYS }, (_, index) => [`${LONG_KEY}${index}`, () => 0]))
+    createProbeServer(fake.ports, { traceByDefault: true }).handleReport(PLAYER, { ...REPORT, data })
+    expect(fake.lines[0]).toContain('caractères')
+    expect(fake.lines[0]?.length).toBeLessThan(SHORT_LINE)
+  })
+
+  it('shortens the reason of a refusal to three issues of 80 characters', () => {
+    const fake = fakePorts()
+    const data = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`${LONG_KEY}${index}`, () => 0]))
+    createProbeServer(fake.ports, { traceByDefault: true }).handleReport(PLAYER, { ...REPORT, data })
+    expect(fake.lines[0]).toContain('(+7)')
+    expect(fake.lines[0]?.length).toBeLessThan(SHORT_LINE)
   })
 })

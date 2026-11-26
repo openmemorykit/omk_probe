@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseReport, ParseStatus, REPORT_MAX_JSON_LENGTH } from '../../src/shared/report'
+import { parseReport, ParseStatus, REPORT_MAX_DEPTH, REPORT_MAX_JSON_LENGTH } from '../../src/shared/report'
 import { Question, ReportKind } from '../../src/shared/vocabulary'
 
 const LABEL = 's5.foot.none'
@@ -9,6 +9,16 @@ const KIND_PATH = 'kind'
 const LABEL_PATH = 'label'
 const FORGED_LABEL = 's1\n[omk_probe] joueur 2 s1 questionDone'
 const ACCENTED_LABEL = 'véhicule'
+
+const DEEP_LEVELS = 3000
+const FUNCTION_KEYS = 2000
+const LONG_KEY_LENGTH = 200
+const NESTING_MARGIN = 2
+const LONG_KEY = 'k'.repeat(LONG_KEY_LENGTH)
+
+function nest(levels: number): unknown {
+  return Array.from({ length: levels }).reduce<unknown>((inner) => [inner], 0)
+}
 
 describe('parseReport', () => {
   it('accepts a well-formed report', () => {
@@ -36,5 +46,23 @@ describe('parseReport', () => {
 
   it('refuses a function hidden in the data', () => {
     expect(parseReport({ ...VALID, data: { leak: () => undefined } }).status).toBe(ParseStatus.Invalid)
+  })
+
+  it('refuses a report nested too deep without throwing', () => {
+    const outcome = parseReport({ ...VALID, data: { deep: nest(DEEP_LEVELS) } })
+    expect(outcome.status).toBe(ParseStatus.TooDeep)
+  })
+
+  it('accepts a report nested within the limit', () => {
+    expect(parseReport({ ...VALID, data: { deep: nest(REPORT_MAX_DEPTH - NESTING_MARGIN) } }).status).toBe(ParseStatus.Accepted)
+  })
+
+  it('counts the keys whose value is a function', () => {
+    const data = Object.fromEntries(Array.from({ length: FUNCTION_KEYS }, (_, index) => [`${LONG_KEY}${index}`, () => 0]))
+    expect(parseReport({ ...VALID, data }).status).toBe(ParseStatus.TooLarge)
+  })
+
+  it('refuses what cannot be serialized without throwing', () => {
+    expect(parseReport({ ...VALID, data: { big: BigInt(1) } }).status).toBe(ParseStatus.Invalid)
   })
 })
