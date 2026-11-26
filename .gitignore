@@ -1,0 +1,6 @@
+node_modules/
+.env
+omk_probe/dist/
+omk_probe/web/page.js
+omk_probe_b/dist/
+omk_probe_b/web/page.js

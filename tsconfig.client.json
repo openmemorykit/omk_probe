@@ -1,1 +1,1 @@
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "types": ["@citizenfx/client"] }, "include": ["src/shared", "src/questions", "src/client", "src/peer"] }
+{ "extends": "./tsconfig.base.json", "compilerOptions": { "types": ["@citizenfx/client"] }, "include": ["src/shared", "src/questions", "src/client", "src/peer"] }
