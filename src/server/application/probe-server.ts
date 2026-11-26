@@ -1,7 +1,7 @@
 import { AUTOMATIC_QUESTIONS } from '../../questions/catalog'
 import type { JsonObject } from '../../shared/json'
 import { parseReport, ParseStatus, REPORT_MAX_JSON_LENGTH, type ParseOutcome } from '../../shared/report'
-import { NetEvent, Toggle } from '../../shared/vocabulary'
+import { NetEvent, SequenceStop, Toggle } from '../../shared/vocabulary'
 import { CommandKind, parseCommand, type ParsedCommand } from '../domain/command-parser'
 import { fullBucket, REPORT_BUCKET, takeToken, type TokenBucket } from '../domain/rate-limit'
 import { formatReportLine, formatServerLine } from '../domain/report-line'
@@ -84,9 +84,9 @@ function describeReport(state: ServerState, playerId: string, payload: unknown, 
 
 function orderMessage(order: Order): [NetEvent, JsonObject] {
   switch (order.kind) {
-    case CommandKind.RunQuestion: return [NetEvent.Run, { questions: [order.question] }]
-    case CommandKind.RunAutomatic: return [NetEvent.Run, { questions: [...AUTOMATIC_QUESTIONS] }]
-    case CommandKind.RunSequence: return [NetEvent.Run, { questions: [...order.questions] }]
+    case CommandKind.RunQuestion: return [NetEvent.Run, { questions: [order.question], stop: SequenceStop.OnAbort }]
+    case CommandKind.RunAutomatic: return [NetEvent.Run, { questions: [...AUTOMATIC_QUESTIONS], stop: SequenceStop.OnAbort }]
+    case CommandKind.RunSequence: return [NetEvent.Run, { questions: [...order.questions], stop: SequenceStop.OnAbortOrFailure }]
     case CommandKind.Control: return [NetEvent.Control, { action: order.action }]
     case CommandKind.Vehicle: return [NetEvent.Vehicle, { vehicle: order.vehicle }]
   }

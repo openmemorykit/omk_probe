@@ -1,10 +1,11 @@
 import * as v from 'valibot'
-import { ControlAction, Question, VehicleKind } from './vocabulary'
+import { ControlAction, Question, SequenceStop, VehicleKind } from './vocabulary'
 
 export const RUN_MAX_QUESTIONS = 16
 
 export const RunPayloadSchema = v.object({
   questions: v.pipe(v.array(v.picklist(Object.values(Question))), v.minLength(1), v.maxLength(RUN_MAX_QUESTIONS)),
+  stop: v.picklist(Object.values(SequenceStop)),
 })
 export type RunPayload = v.InferOutput<typeof RunPayloadSchema>
 

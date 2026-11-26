@@ -22,21 +22,25 @@ const CHECKS: Readonly<Partial<Record<Question, Check>>> = {
 
 export type { CheckDeps } from './check-deps'
 
+async function recordCheck(question: Question, check: Check, deps: CheckDeps, reporter: Reporter): Promise<boolean> {
+  try {
+    reporter.report(question, ReportKind.CheckRecorded, question, await check(deps))
+    return true
+  } catch (failure) {
+    reporter.report(question, ReportKind.Failure, question, { message: String(failure) })
+    return false
+  }
+}
+
 export async function runCheck(question: Question, deps: CheckDeps, reporter: Reporter): Promise<RunEndReason> {
   const check = CHECKS[question]
   if (check === undefined) {
     reporter.report(question, ReportKind.Failure, question, { message: NO_CHECK })
-    return RunEndReason.Completed
+    return RunEndReason.Failed
   }
   reporter.report(question, ReportKind.StepStarted, question, {})
-  let failed = false
-  try {
-    reporter.report(question, ReportKind.CheckRecorded, question, await check(deps))
-  } catch (failure) {
-    failed = true
-    reporter.report(question, ReportKind.Failure, question, { message: String(failure) })
-  }
-  const reason = deps.control.isStopped() ? RunEndReason.Aborted : failed ? RunEndReason.Failed : RunEndReason.Completed
+  const recorded = await recordCheck(question, check, deps, reporter)
+  const reason = deps.control.isStopped() ? RunEndReason.Aborted : recorded ? RunEndReason.Completed : RunEndReason.Failed
   reporter.report(question, ReportKind.QuestionDone, question, { reason })
   return reason
 }

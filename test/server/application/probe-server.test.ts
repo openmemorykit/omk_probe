@@ -3,7 +3,7 @@ import { createProbeServer, type ServerPorts } from '../../../src/server/applica
 import { CONSOLE_SOURCE, ProbeCommand } from '../../../src/server/domain/command-parser'
 import { REPORT_BUCKET } from '../../../src/server/domain/rate-limit'
 import { AUTOMATIC_QUESTIONS } from '../../../src/questions/catalog'
-import { NetEvent, Question, ReportKind, Toggle } from '../../../src/shared/vocabulary'
+import { NetEvent, Question, ReportKind, SequenceStop, Toggle } from '../../../src/shared/vocabulary'
 
 const PLAYER = '3'
 const OTHER = '4'
@@ -65,19 +65,19 @@ describe('probe server', () => {
   it('runs a question on a connected player', () => {
     const fake = fakePorts()
     createProbeServer(fake.ports, { traceByDefault: true }).handleCommand(CONSOLE_SOURCE, [Question.S5, PLAYER])
-    expect(fake.sent).toEqual([{ playerId: PLAYER, event: NetEvent.Run, payload: { questions: [Question.S5] } }])
+    expect(fake.sent).toEqual([{ playerId: PLAYER, event: NetEvent.Run, payload: { questions: [Question.S5], stop: SequenceStop.OnAbort } }])
   })
 
   it('sends the automatic questions on all', () => {
     const fake = fakePorts()
     createProbeServer(fake.ports, { traceByDefault: true }).handleCommand(CONSOLE_SOURCE, [ProbeCommand.All, PLAYER])
-    expect(fake.sent[0]?.payload).toEqual({ questions: AUTOMATIC_QUESTIONS })
+    expect(fake.sent[0]?.payload).toEqual({ questions: AUTOMATIC_QUESTIONS, stop: SequenceStop.OnAbort })
   })
 
   it('sends a list of questions in one order on run', () => {
     const fake = fakePorts()
     createProbeServer(fake.ports, { traceByDefault: true }).handleCommand(CONSOLE_SOURCE, [ProbeCommand.Run, `${Question.S13b},${Question.S9}`, PLAYER])
-    expect(fake.sent).toEqual([{ playerId: PLAYER, event: NetEvent.Run, payload: { questions: [Question.S13b, Question.S9] } }])
+    expect(fake.sent).toEqual([{ playerId: PLAYER, event: NetEvent.Run, payload: { questions: [Question.S13b, Question.S9], stop: SequenceStop.OnAbortOrFailure } }])
   })
 
   it('refuses a player who is not connected', () => {

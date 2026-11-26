@@ -73,6 +73,9 @@ export type StepEndReason = ValueOf<typeof StepEndReason>
 export const RunEndReason = { Completed: 'completed', Aborted: 'aborted', Failed: 'failed' } as const
 export type RunEndReason = ValueOf<typeof RunEndReason>
 
+export const SequenceStop = { OnAbort: 'onAbort', OnAbortOrFailure: 'onAbortOrFailure' } as const
+export type SequenceStop = ValueOf<typeof SequenceStop>
+
 export const MappedCommand = {
   RadialDown: '+omk_probe_radial',
   RadialUp: '-omk_probe_radial',
