@@ -27,7 +27,9 @@ case "$last" in
   'docker ps -q '*) echo 0123abcd ;;
   'docker logs '*)
     [ "${FAKE_SSH_LOGS_FAIL:-}" = 1 ] && { echo 'Error: No such container' >&2; exit 1; }
-    printf '[omk_probe] joueur 1 s9 questionDone\r\nautre ligne\r\n' ;;
+    printf '[omk_probe] joueur 1 s9 questionDone\r\nautre ligne\r\n'
+    if [ -n "${FAKE_SSH_LOGS_SLEEP:-}" ]; then sleep "$FAKE_SSH_LOGS_SLEEP"; fi
+    ;;
   'docker inspect '*) echo "$FAKE_STARTED" ;;
   *) cat >> "$log" ;;
 esac
@@ -69,6 +71,19 @@ report=$(ls "$probe/results/"*.log 2>/dev/null | head -n 1)
 expect 'read-reports redémarrage détecté' 3 sh "$probe/tools/read-reports.sh" 2026-11-26T19:00:00Z 2026-11-26T17:00:00Z
 expect 'read-reports échoue si docker logs échoue' 1 env FAKE_SSH_LOGS_FAIL=1 sh "$probe/tools/read-reports.sh" 2026-11-26T19:00:00Z "$FAKE_STARTED"
 
+# read-reports.sh: the raw server log never stays in the temporary folder, even after SIGTERM or SIGHUP.
+# (SIGINT cannot be tested here: a background job of a non-interactive shell ignores it.)
+for signal in TERM HUP; do
+  mkdir -p "$work/tmp-$signal"
+  env TMPDIR="$work/tmp-$signal" FAKE_SSH_LOGS_SLEEP=1 sh "$probe/tools/read-reports.sh" 2026-11-26T19:00:00Z "$FAKE_STARTED" > /dev/null 2>&1 &
+  pid=$!
+  for _ in 1 2 3 4 5 6 7 8 9 10; do [ -n "$(ls "$work/tmp-$signal")" ] && break; sleep 0.1; done
+  kill "-$signal" "$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+  left=$(ls "$work/tmp-$signal")
+  [ -z "$left" ] && pass "read-reports nettoie le journal brut après SIG$signal" || fail "read-reports laisse le journal brut après SIG$signal : $left"
+done
+
 # console.sh: characters and verbs are both filtered, nothing refused reaches ssh.
 for bad in 'omk_probe; reboot' quit 'stop dev_whitelist' 'restart omk_probe_x' 'ensure omk_probe omk_probe_b' '   ' "$(printf 'omk_probe\nquit')" 'refresh now'; do
   reset_log
@@ -90,6 +105,17 @@ git init -q "$work/caller/build-repo" 2>/dev/null || true  # export-build.sh end
 : > "$work/caller/build-repo/.gitlab-ci.yml"
 (cd "$work/caller" && sh "$probe/tools/export-build.sh" build-repo > "$work/out" 2>&1)
 [ -f "$work/caller/build-repo/omk_probe/dist/server.js" ] && [ -f "$work/caller/build-repo/omk_probe_c/fxmanifest.lua" ] && pass 'export-build chemin relatif' || fail "export-build chemin relatif : $(cat "$work/out")"
+
+# export-build.sh: CDPATH never sends the copy to another folder of the same name.
+rm -rf "$work/caller/build-repo/omk_probe"
+mkdir -p "$work/decoy/build-repo"
+: > "$work/decoy/build-repo/.gitlab-ci.yml"
+(cd "$work/caller" && CDPATH="$work/decoy" sh "$probe/tools/export-build.sh" build-repo > "$work/out" 2>&1)
+[ -f "$work/caller/build-repo/omk_probe/dist/server.js" ] && [ ! -e "$work/decoy/build-repo/omk_probe" ] && pass 'export-build ignore CDPATH' || fail "export-build ignore CDPATH : $(cat "$work/out")"
+rm -rf "$work/caller/build-repo/omk_probe"
+mkdir -p "$work/decoy/tools"
+(cd "$probe" && CDPATH="$work/decoy" sh tools/export-build.sh "$work/caller/build-repo" > "$work/out" 2>&1)
+[ -f "$work/caller/build-repo/omk_probe/dist/server.js" ] && pass 'export-build lancé par chemin relatif ignore CDPATH' || fail "export-build lancé par chemin relatif ignore CDPATH : $(cat "$work/out")"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures échec(s)." >&2

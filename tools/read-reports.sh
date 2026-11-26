@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+unset CDPATH  # every cd below must go where it says
 cd "$(dirname "$0")/.."
 host="${OMK_DEVSERVER_HOST:?OMK_DEVSERVER_HOST manquant : hôte ssh du serveur de dev}"
 since="${1:?usage : read-reports.sh <depuis> <démarré>}"
@@ -19,6 +20,10 @@ mkdir -p results
 out="results/$(date -u +%Y-%m-%dT%H%M%S)Z.log"
 logs=$(mktemp)
 trap 'rm -f "$logs"' EXIT
+# dash skips the EXIT trap on a signal: exit explicitly so the raw log (chat, connections) never stays.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 container=$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" "docker ps -q --filter label=com.docker.compose.project=fivem-dev --filter label=com.docker.compose.service=fxserver")
 case "$container" in '' | *[!0-9a-f]*) echo "conteneur fxserver introuvable ou pas unique : arrêt." >&2; exit 1 ;; esac
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" "docker logs --since $since $container 2>&1" > "$logs" || { echo "Lecture du journal impossible : $(tail -n 1 "$logs")" >&2; exit 1; }
