@@ -29,6 +29,7 @@ export const ReportKind = {
   Waiting: 'waiting',
   Notice: 'notice',
   Failure: 'failure',
+  Witness: 'witness',
 } as const
 export type ReportKind = ValueOf<typeof ReportKind>
 
@@ -96,6 +97,9 @@ export const ProbeSignal = {
   CameraHeld: 'cameraHeld',
 } as const
 export type ProbeSignal = ValueOf<typeof ProbeSignal>
+
+export const WitnessAnswer = { Yes: 'yes', No: 'no', None: 'none' } as const
+export type WitnessAnswer = ValueOf<typeof WitnessAnswer>
 
 export const PageKeyPhase = { Down: 'keydown', Up: 'keyup' } as const
 export type PageKeyPhase = ValueOf<typeof PageKeyPhase>

@@ -3,7 +3,11 @@ import { StepEndKind, type StepPlan } from '../../src/client/domain/step-plan'
 import { edgeName, signalName } from '../../src/client/domain/step-record'
 import { AUTOMATIC_QUESTIONS, PlanKind, QUESTION_PLANS } from '../../src/questions/catalog'
 import { S13_STEPS, S13B_STEPS } from '../../src/questions/binding-steps'
+import { S5_STEPS } from '../../src/questions/camera-steps'
 import { S2_STEPS } from '../../src/questions/input-steps'
+import { WITNESS_MS, witnessStep } from '../../src/questions/witness-step'
+import { WITNESS_NO, WITNESS_YES } from '../../src/client/domain/witness'
+import { WITNESS_AFTER_MAX_MS, WITNESS_QUESTION_MAX_LENGTH } from '../../src/shared/report'
 import { Control, ControlGroup, PAD_CONTROLS } from '../../src/shared/controls'
 import { ControlRead, Question, SignalSource, WatchedValue } from '../../src/shared/vocabulary'
 
@@ -11,6 +15,8 @@ const SENTENCE_END = '.'
 const ID_SEPARATOR = '.'
 const NO_NAME = ''
 const S13B_STEP_COUNT = 2
+const WITNESS_QUESTION = 'As-tu vu un éclair ?'
+const S5_WITNESSED_STEPS = ['s5.foot.restore', 's5.car.restore', 's5.hood.none']
 const VOICE_EDGES = [edgeName(ControlRead.Disabled, ControlGroup.Player, Control.PushToTalk), edgeName(ControlRead.Normal, ControlGroup.Player, Control.PushToTalk)]
 const SIGNAL_PREFIXES = Object.values(SignalSource).map((source) => signalName(source, NO_NAME))
 
@@ -78,5 +84,30 @@ describe('question catalog', () => {
       expect(planned.watch.values).toContain(WatchedValue.Talking)
     })
     expect(S13B_STEPS.map((planned) => planned.focus?.cursor)).toEqual([true, false])
+  })
+
+  it('builds a witness step that asks in the banner and waits for Y or U, focus taken without keepInput', () => {
+    const asked = witnessStep('s5.test.witness', WITNESS_QUESTION)
+    expect(asked.witness).toBe(WITNESS_QUESTION)
+    expect(asked.instruction.startsWith(WITNESS_QUESTION)).toBe(true)
+    expect(asked.instruction).toMatch(/\bY\b.*oui.*\bU\b.*non/)
+    expect(asked.end).toEqual({ kind: StepEndKind.Presses, triggers: [WITNESS_YES, WITNESS_NO], count: 1, settleMs: 0 })
+    expect(asked.maxDurationMs).toBe(WITNESS_MS)
+    expect(asked.focus).toEqual({ focus: true, cursor: false, keepInput: false })
+    expect(asked.blocking.allControls).toBe(true)
+  })
+
+  it('asks the S5 witnesses right after their steps', () => {
+    const ids = S5_STEPS.map((planned) => planned.id)
+    S5_WITNESSED_STEPS.forEach((witnessed) => expect(S5_STEPS[ids.indexOf(witnessed) + 1]?.witness).not.toBeNull())
+  })
+
+  it('keeps every witness within the report bounds', () => {
+    const witnesses = playedSteps.map(({ planned }) => planned).filter((planned) => planned.witness !== null)
+    expect(witnesses.length).toBeGreaterThan(0)
+    witnesses.forEach((planned) => {
+      expect(planned.witness?.length).toBeLessThanOrEqual(WITNESS_QUESTION_MAX_LENGTH)
+      expect(planned.maxDurationMs).toBeLessThanOrEqual(WITNESS_AFTER_MAX_MS)
+    })
   })
 })

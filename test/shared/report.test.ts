@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseReport, ParseStatus, REPORT_MAX_DEPTH, REPORT_MAX_JSON_LENGTH, REPORT_MAX_NODES } from '../../src/shared/report'
-import { Question, ReportKind } from '../../src/shared/vocabulary'
+import {
+  parseReport, ParseStatus, REPORT_MAX_DEPTH, REPORT_MAX_JSON_LENGTH, REPORT_MAX_NODES, WITNESS_AFTER_MAX_MS, WITNESS_QUESTION_MAX_LENGTH,
+} from '../../src/shared/report'
+import { Question, ReportKind, WitnessAnswer } from '../../src/shared/vocabulary'
 
 const LABEL = 's5.foot.none'
 const VALID = { question: Question.S5, kind: ReportKind.StepRecorded, label: LABEL, data: { stepId: LABEL, dropped: 0 } }
@@ -10,6 +12,15 @@ const LABEL_PATH = 'label'
 const FORGED_LABEL = 's1\n[omk_probe] joueur 2 s1 questionDone'
 const ACCENTED_LABEL = 'véhicule'
 
+const WITNESS_LABEL = 's5.foot.flash'
+const WITNESS_DELAY_MS = 1840
+const WITNESS = {
+  question: Question.S5, kind: ReportKind.Witness, label: WITNESS_LABEL,
+  data: { stepId: WITNESS_LABEL, question: 'As-tu vu un éclair ?', answer: WitnessAnswer.Yes, afterMs: WITNESS_DELAY_MS },
+}
+const UNKNOWN_ANSWER = 'maybe'
+const ANSWER_KEY = 'answer'
+const FRACTION_MS = 0.5
 const DEEP_LEVELS = 3000
 const HUGE_ARRAY_LENGTH = 200000
 const NODE_MARGIN = 8
@@ -82,5 +93,25 @@ describe('parseReport', () => {
 
   it('refuses the first level beyond the depth limit', () => {
     expect(parseReport({ ...VALID, data: { deep: nest(REPORT_MAX_DEPTH - 1) } }).status).toBe(ParseStatus.TooDeep)
+  })
+
+  it('accepts a witness answer, with or without a delay', () => {
+    expect(parseReport(WITNESS)).toEqual({ status: ParseStatus.Accepted, report: WITNESS })
+    expect(parseReport({ ...WITNESS, data: { ...WITNESS.data, answer: WitnessAnswer.None, afterMs: null } }).status).toBe(ParseStatus.Accepted)
+  })
+
+  it('bounds every field of a witness answer', () => {
+    const refused = [
+      { answer: UNKNOWN_ANSWER },
+      { question: 'x'.repeat(WITNESS_QUESTION_MAX_LENGTH + 1) },
+      { afterMs: WITNESS_AFTER_MAX_MS + 1 },
+      { afterMs: -1 },
+      { afterMs: FRACTION_MS },
+      { stepId: FORGED_LABEL },
+      { extra: true },
+    ]
+    refused.forEach((change) => expect(parseReport({ ...WITNESS, data: { ...WITNESS.data, ...change } }).status).toBe(ParseStatus.Invalid))
+    const withoutAnswer = Object.fromEntries(Object.entries(WITNESS.data).filter(([key]) => key !== ANSWER_KEY))
+    expect(parseReport({ ...WITNESS, data: withoutAnswer }).status).toBe(ParseStatus.Invalid)
   })
 })

@@ -72,6 +72,7 @@ export interface StepPlan {
   readonly watch: Watch
   readonly page: PageSetting
   readonly keepInputSwitch: KeepInputSwitch
+  readonly witness: string | null
 }
 
 export type StepOptions = Partial<Omit<StepPlan, 'id' | 'instruction'>>
@@ -93,6 +94,7 @@ export function step(id: string, instruction: string, options: StepOptions = {})
     watch: { controls: [], axes: [], values: BASE_VALUES },
     page: { showField: false, pollGamepad: false },
     keepInputSwitch: KeepInputSwitch.Never,
+    witness: null,
     ...options,
   }
 }

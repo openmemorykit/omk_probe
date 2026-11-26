@@ -2,9 +2,16 @@ import { closeRecord, openRecord, recordEdge, recordSignal, recordValue, signalN
 import type { CameraHold, CameraReading } from '../domain/camera-policy'
 import type { ClosedBy } from '../domain/release-guard'
 import type { StepPlan } from '../domain/step-plan'
+import { answerFor } from '../domain/witness'
 import type { JsonObject } from '../../shared/json'
-import { ProbeSignal, SignalSource, type StepEndReason } from '../../shared/vocabulary'
+import type { WitnessData } from '../../shared/report'
+import { ProbeSignal, SignalSource, WitnessAnswer, type StepEndReason } from '../../shared/vocabulary'
 import type { EdgeReading, ValueReading } from './runner-ports'
+
+export interface Answered {
+  readonly answer: WitnessAnswer
+  readonly afterMs: number
+}
 
 export interface StepSession {
   readonly record: StepRecord | null
@@ -13,9 +20,10 @@ export interface StepSession {
   readonly cameraHold: CameraHold | null
   readonly keepInputSwitched: boolean
   readonly lastCamera: CameraReading | null
+  readonly answered: Answered | null
 }
 
-export const EMPTY_SESSION: StepSession = { record: null, closed: null, guardEnded: false, cameraHold: null, keepInputSwitched: false, lastCamera: null }
+export const EMPTY_SESSION: StepSession = { record: null, closed: null, guardEnded: false, cameraHold: null, keepInputSwitched: false, lastCamera: null, answered: null }
 
 export function startSession(plan: StepPlan, at: FrameStamp): StepSession {
   return { ...EMPTY_SESSION, record: openRecord(plan.id, at) }
@@ -59,4 +67,15 @@ export function releaseCamera(session: StepSession): StepSession {
 
 export function closeSession(session: StepSession, plan: StepPlan, at: FrameStamp, reason: StepEndReason): JsonObject {
   return session.record === null ? { stepId: plan.id, reason } : closeRecord(session.record, at, reason)
+}
+
+export function noteAnswer(session: StepSession, plan: StepPlan, trigger: string, at: FrameStamp): StepSession {
+  const answer = answerFor(trigger)
+  if (plan.witness === null || answer === null || session.answered !== null || session.record === null) return session
+  return { ...session, answered: { answer, afterMs: at.atMs - session.record.start.atMs } }
+}
+
+export function witnessData(session: StepSession, plan: StepPlan): WitnessData | null {
+  if (plan.witness === null) return null
+  return { stepId: plan.id, question: plan.witness, answer: session.answered?.answer ?? WitnessAnswer.None, afterMs: session.answered?.afterMs ?? null }
 }

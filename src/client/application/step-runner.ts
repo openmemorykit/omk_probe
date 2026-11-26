@@ -8,7 +8,10 @@ import {
   ControlRead, EdgeDirection, MappedCommand, ProbeSignal, ReportKind, RunEndReason, SignalSource, type Question, type StepEndReason,
 } from '../../shared/vocabulary'
 import type { RunnerPorts } from './runner-ports'
-import { cameraHeldBy, closeOnTrigger, closeSession, EMPTY_SESSION, holdCamera, noteEdges, noteSignal, noteValues, releaseCamera, startSession, type StepSession } from './step-session'
+import {
+  cameraHeldBy, closeOnTrigger, closeSession, EMPTY_SESSION, holdCamera, noteAnswer, noteEdges, noteSignal, noteValues, releaseCamera, startSession, witnessData,
+  type StepSession,
+} from './step-session'
 
 const FRAME_LABEL = 'frame'
 const VIEW_EDGE = edgeName(ControlRead.Disabled, ControlGroup.Player, Control.NextCamera)
@@ -146,6 +149,7 @@ class StepRunnerRuntime implements StepRunner {
   private trigger(name: string, at: FrameStamp): void {
     const plan = this.activePlan()
     if (plan !== null) {
+      this.session = noteAnswer(this.session, plan, name, at)
       const closed = closeOnTrigger(this.session, plan, name, at.atMs)
       if (closed !== this.session) {
         this.session = noteSignal(closed, at, signalName(SignalSource.Probe, ProbeSignal.Closed))
@@ -184,6 +188,8 @@ class StepRunnerRuntime implements StepRunner {
     if (this.question === null) return
     if (plan.focus !== null && this.session.closed === null && this.session.record !== null) this.ports.releaseFocus()
     this.ports.report(this.question, ReportKind.StepRecorded, plan.id, closeSession(this.session, plan, this.ports.stamp(), reason))
+    const witness = witnessData(this.session, plan)
+    if (witness !== null) this.ports.report(this.question, ReportKind.Witness, plan.id, { ...witness })
     this.session = EMPTY_SESSION
   }
 

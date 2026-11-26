@@ -1,7 +1,7 @@
 import * as v from 'valibot'
 import { JsonSchema } from './json'
 import type { ValueOf } from './value-of'
-import { Question, ReportKind } from './vocabulary'
+import { Question, ReportKind, WitnessAnswer } from './vocabulary'
 
 export const REPORT_MAX_JSON_LENGTH = 16384
 export const REPORT_MAX_DEPTH = 32
@@ -12,12 +12,26 @@ const UNREADABLE = 'illisible'
 const OMITTED = '<omis>'
 const LABEL_PATTERN = /^[\p{L}\p{N}._-]+$/u
 
-export const ReportSchema = v.object({
-  question: v.nullable(v.picklist(Object.values(Question))),
-  kind: v.picklist(Object.values(ReportKind)),
-  label: v.pipe(v.string(), v.maxLength(LABEL_MAX_LENGTH), v.regex(LABEL_PATTERN)),
-  data: v.record(v.string(), JsonSchema),
+export const WITNESS_QUESTION_MAX_LENGTH = 160
+export const WITNESS_AFTER_MAX_MS = 120000
+
+const LabelSchema = v.pipe(v.string(), v.maxLength(LABEL_MAX_LENGTH), v.regex(LABEL_PATTERN))
+const QuestionSchema = v.nullable(v.picklist(Object.values(Question)))
+
+export const WitnessDataSchema = v.strictObject({
+  stepId: LabelSchema,
+  question: v.pipe(v.string(), v.maxLength(WITNESS_QUESTION_MAX_LENGTH)),
+  answer: v.picklist(Object.values(WitnessAnswer)),
+  afterMs: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(WITNESS_AFTER_MAX_MS))),
 })
+export type WitnessData = v.InferOutput<typeof WitnessDataSchema>
+
+const GENERAL_KINDS = Object.values(ReportKind).filter((kind) => kind !== ReportKind.Witness)
+
+export const ReportSchema = v.variant('kind', [
+  v.object({ question: QuestionSchema, kind: v.literal(ReportKind.Witness), label: LabelSchema, data: WitnessDataSchema }),
+  v.object({ question: QuestionSchema, kind: v.picklist(GENERAL_KINDS), label: LabelSchema, data: v.record(v.string(), JsonSchema) }),
+])
 export type Report = v.InferOutput<typeof ReportSchema>
 
 export const ParseStatus = { Accepted: 'accepted', TooLarge: 'tooLarge', TooDeep: 'tooDeep', Invalid: 'invalid' } as const
