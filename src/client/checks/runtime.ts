@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { describeFeature } from '../domain/feature-probe'
-import { buildPanel, measurePasses, PANEL_ROW_COUNT, PanelSchema, VALIDATION_THRESHOLD_MS } from '../domain/validation-benchmark'
+import { BENCHMARK_SCOPE, buildPanel, measurePasses, PANEL_ROW_COUNT, PanelSchema, VALIDATION_THRESHOLD_MS } from '../domain/validation-benchmark'
 import type { JsonObject } from '../../shared/json'
 import { wait } from '../infrastructure/wait'
 
@@ -9,7 +9,6 @@ const ORDER_WAIT_MS = 100
 const Scheduler = { Timeout: 'setTimeout', Immediate: 'setImmediate', Microtask: 'queueMicrotask', Promise: 'promise' } as const
 const ClockName = { Performance: 'performance.now', GameTimer: 'GetGameTimer' } as const
 const GlobalName = { Performance: 'performance' } as const
-const BENCHMARK_SCOPE = 'schéma simplifié : lignes Link seules, pas le contrat complet de 4.4'
 
 const FEATURE_PATHS: Readonly<Record<string, readonly string[]>> = {
   arrayAt: ['Array', 'prototype', 'at'],

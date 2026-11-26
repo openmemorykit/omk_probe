@@ -3,6 +3,7 @@ import * as v from 'valibot'
 export const PANEL_ROW_COUNT = 1000
 export const VALIDATION_THRESHOLD_MS = 2
 const LABEL_MAX_LENGTH = 64
+export const BENCHMARK_SCOPE = 'schéma simplifié : lignes action, toggle et select (id, libellé, valeur), pas le contrat complet de la section 4.2'
 const PANEL_ID = 'benchmark'
 const PANEL_TITLE = 'Mesure de validation'
 
