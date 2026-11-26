@@ -1,7 +1,7 @@
 import type { StepPlan } from '../client/domain/step-plan'
 import type { ValueOf } from '../shared/value-of'
 import { Question } from '../shared/vocabulary'
-import { S8_STEPS, S13_STEPS } from './binding-steps'
+import { S8_STEPS, S13_STEPS, S13B_STEPS } from './binding-steps'
 import { S5_STEPS } from './camera-steps'
 import { S1_STEPS, S2_STEPS } from './input-steps'
 import { S3_STEPS, S4_STEPS } from './pause-steps'
@@ -30,6 +30,7 @@ export const QUESTION_PLANS: Readonly<Record<Question, QuestionPlan>> = {
   [Question.S11]: CHECK,
   [Question.S12]: CHECK,
   [Question.S13]: played(S13_STEPS),
+  [Question.S13b]: played(S13B_STEPS),
   [Question.S14]: CHECK,
 }
 

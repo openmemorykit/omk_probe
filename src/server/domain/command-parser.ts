@@ -22,7 +22,7 @@ export type ParsedCommand =
   | { readonly kind: typeof CommandKind.Usage; readonly reason: string }
 
 export const CONSOLE_SOURCE = 0
-export const USAGE = 'Usage : omk_probe s1…s14 [id] | all [id] | next [id] | stop [id] | vehicle car|bike|plane|clear [id] | trace on|off [id|all] | debug | config'
+export const USAGE = 'Usage : omk_probe s1…s14|s13b [id] | all [id] | next [id] | stop [id] | vehicle car|bike|plane|clear [id] | trace on|off [id|all] | debug | config'
 const PLAYER_ID_PATTERN = /^\d+$/
 const CONSOLE_NEEDS_ID = 'Depuis la console, ajoute l\'id du joueur.'
 

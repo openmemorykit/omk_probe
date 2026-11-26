@@ -13,6 +13,10 @@ describe('parseCommand', () => {
     expect(parseCommand(CONSOLE_SOURCE, [Question.S5, PLAYER_ID])).toEqual({ kind: CommandKind.RunQuestion, question: Question.S5, playerId: PLAYER_ID })
   })
 
+  it('runs S13b like any question', () => {
+    expect(parseCommand(CONSOLE_SOURCE, [Question.S13b, PLAYER_ID])).toEqual({ kind: CommandKind.RunQuestion, question: Question.S13b, playerId: PLAYER_ID })
+  })
+
   it('runs a question on the caller in game', () => {
     expect(parseCommand(PLAYER_SOURCE, [Question.S1])).toEqual({ kind: CommandKind.RunQuestion, question: Question.S1, playerId: String(PLAYER_SOURCE) })
   })
